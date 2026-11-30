@@ -34,6 +34,8 @@ def _process(db: Session, tmp_path: Path, filename: str) -> dict:
 def test_tiff_upload_is_stored_as_tif(
     db: Session, tmp_path: Path, filename: str
 ) -> None:
+    """A .tiff upload in any case gets a .tif destination and keeps its original
+    filename."""
     with patch(
         "app.utils.tusd.post_processing.upload_geotiff.apply_async"
     ) as mock_apply:
@@ -49,6 +51,8 @@ def test_tiff_upload_is_stored_as_tif(
 
 
 def test_unsupported_extension_is_rejected(db: Session, tmp_path: Path) -> None:
+    """An extension outside SUPPORTED_EXTENSIONS is rejected with a 400 before any
+    task starts."""
     with patch(
         "app.utils.tusd.post_processing.upload_geotiff.apply_async"
     ) as mock_apply:

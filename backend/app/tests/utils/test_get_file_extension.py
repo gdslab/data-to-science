@@ -21,4 +21,5 @@ from app.api.utils import get_file_extension
     ],
 )
 def test_get_file_extension(filename: str, expected: str) -> None:
+    """Extensions are lowercased, .copc.laz stays whole, and .tiff becomes .tif."""
     assert get_file_extension(Path(filename)) == expected
