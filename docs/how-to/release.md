@@ -6,7 +6,7 @@ A release is a `vX.Y.Z` git tag. Pushing the tag is what publishes: the `Images`
 
 ## When to release
 
-- **Every month**, if anything has merged since the last release.
+- **Every month.** On the first of the month the `Release check` workflow opens an issue listing what has merged since the last release, or updates the one already open. If there is an issue, cut a release that week.
 - **Within three working days** of merging a security fix, or a fix for a regression in login, upload, or map tiles. [SECURITY.md](https://github.com/gdslab/data-to-science/blob/main/SECURITY.md) promises that fixes ship in the next tagged release, so that release should not wait for the month to end.
 - **Right after a change to `docker-compose.quickstart.yml`** that has to ship with new image code. Until the next release, that file on `main` describes images that have not been published under a version.
 
@@ -41,11 +41,7 @@ The `Images` workflow refuses a release tag unless both match it. The `version` 
 
 ## Steps
 
-1. **Decide the version.** List what has merged since the last release and apply the table above:
-
-    ```bash
-    git log --oneline --merges --first-parent vA.B.C..main
-    ```
+1. **Decide the version** from the open `Release check` issue and the table above. The issue suggests a number from the pull request titles alone, so read the pull requests it marks as having upgrade notes first. To refresh the issue, run the `Release check` workflow by hand.
 
 2. **Smoke-test what is on `main`.** Every merge publishes `:edge` images:
 
@@ -82,7 +78,7 @@ The `Images` workflow refuses a release tag unless both match it. The `version` 
     python3 -m d2s_admin createsuperuser
     ```
 
-8. **Publish the draft release.**
+8. **Publish the draft release**, and close the `Release check` issue.
 
 ## Pre-releases
 
