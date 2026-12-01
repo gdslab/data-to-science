@@ -116,8 +116,10 @@ compose file explicitly, add that to each one, for example
    backend image now installs its dependencies with uv on top of
    `gdslab/d2s-geo-base`. The conda `environment.yml` and lock file are gone.
    For any D2S service your compose file pulls as a prebuilt image instead,
-   move its pinned tag to the new release and run `docker compose pull` as
-   well. Built or pulled, every D2S image has to be the new one before step 5.
+   move its pinned tag to the new release and run
+   `docker compose pull --ignore-buildable` as well, which leaves the images
+   you build alone. Built or pulled, every D2S image has to be the new one
+   before step 5.
 4. **Bring two smaller settings in line with the example compose file.** Remove
    the published `7800:7800` port from `pg_tileserv`, which let clients reach
    it without a tile signature. Add `X-Annotation-ID X-Data-Product-ID` to the
