@@ -80,3 +80,54 @@ docker compose build varnish && docker compose up -d varnish backend
 Quickstart deployments use the prebuilt `gdslab/d2s-varnish` image and need a
 release that includes the matching VCL. A backend paired with an older varnish
 returns HTTP 403 `Invalid signature` on every raster tile.
+
+### Upgrading from v1.1.0
+
+Everything merged since the `v1.1.0` tag will be released as v2.0.0. The steps
+below also apply if you already run current `main` or the
+`gdslab/d2s-*:latest` images. Skipping any of the first three leaves the backend
+unable to start or the map without raster tiles.
+
+#### Deployment steps
+
+1. **Replace placeholder secrets.** The backend and celery containers exit at
+   startup while `SECRET_KEY` in `backend.env` or `TILE_SIGNING_SECRET_KEY` in
+   `.env` starts with `CHANGEME`. Generate each value with
+   `openssl rand -hex 32`. A new `SECRET_KEY` logs out existing sessions.
+   Quickstart deployments only need to set `SECRET_KEY`. Leave `db.env` alone:
+   a new database password would no longer match the existing database.
+2. **Move TiTiler to 2.2.1**, as described under [Upgrading](#upgrading), and
+   replace the `titiler` `environment` block in your compose file with the one
+   in `docker-compose.prod.example.yml`. Several of the old settings no longer
+   exist, and `GDAL_CACHEMAX` is now megabytes per worker rather than a
+   percentage.
+3. **Rebuild varnish together with the backend**, as described in
+   [Tile signature format](#tile-signature-format).
+4. **Build the backend image with `docker compose build --pull`.** It now
+   installs its dependencies with uv on top of `gdslab/d2s-geo-base`. The conda
+   `environment.yml` and lock file are gone.
+5. **Bring two smaller settings in line with the example compose file.** Remove
+   the published `7800:7800` port from `pg_tileserv`, which let clients reach
+   it without a tile signature. Add `X-Annotation-ID X-Data-Product-ID` to the
+   tusd `-hooks-http-forward-headers` list, which annotation attachment uploads
+   need.
+6. **Start the stack.** The backend applies the eleven new database migrations
+   on startup. None of them drops or renames an existing table or column.
+7. **Run the file size backfill once.** Until you do, data uploaded before the
+   upgrade counts as zero on the admin storage pages. See
+   [Backfill File Sizes](backfill-file-sizes.md).
+
+#### API changes
+
+These matter only if you have scripts or applications that call the API. API
+keys issued before the upgrade keep working, with all four scopes.
+
+| On v1.1.0 | Now |
+|-----------|-----|
+| `GET /api/v1/auth/remove-access-token` logs out | `POST` only. `GET` returns HTTP 405. |
+| `GET /api/v1/auth/request-api-key` and `GET /api/v1/auth/revoke-api-key` | Removed. Manage keys with `GET`, `POST`, `PATCH`, and `DELETE` on `/api/v1/api-keys`. `POST` takes a JSON body with at least one entry in `scopes`, and a user can hold five active keys. |
+| Metashape requests to `.../raw_data/{id}/process` | `buildDepthFilterMode` is required: `no_filtering`, `mild_filtering`, `moderate_filtering`, or `aggressive_filtering`. |
+| `.../raw_data/{id}/check_progress/{job_id}` returns HTTP 500 once the job has failed | Returns HTTP 200 with `"status": "FAILED"`. Stop polling on the `status` field. |
+| Raster tile URLs end in `{z}/{x}/{y}@{scale}x` | The size is the `tilesize` query parameter, and the `url` parameter must be percent-encoded because it is part of the signature. See [Tile Serving](../explanation/tile-serving.md). |
+| `DELETE .../raw_data/{id}` succeeds in a project published to a STAC catalog | Returns HTTP 403, as deleting the project, a flight, or a data product already did. |
+| Email confirmation and password reset links stay valid for 60 days, and account approval links for 1440 days | 60 minutes and 24 hours, which is what was intended. |
