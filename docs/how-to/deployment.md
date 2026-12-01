@@ -90,6 +90,9 @@ unable to start or the map without raster tiles.
 
 #### Deployment steps
 
+Update your checkout to the code you are upgrading to before you start. Step 3
+builds whatever is checked out.
+
 The commands are written as plain `docker compose`. On a host that selects its
 compose file explicitly, add that to each one, for example
 `docker compose -f docker-compose.prod.yml build --pull`.
@@ -112,9 +115,9 @@ compose file explicitly, add that to each one, for example
    old backend, or the reverse, returns HTTP 403 on every raster tile. The
    backend image now installs its dependencies with uv on top of
    `gdslab/d2s-geo-base`. The conda `environment.yml` and lock file are gone.
-   If your compose file pulls prebuilt D2S images instead of building them,
-   this step is `docker compose pull` instead, after moving any pinned image
-   tag to the new release. Pull them all together, for the same reason.
+   For any D2S service your compose file pulls as a prebuilt image instead,
+   move its pinned tag to the new release and run `docker compose pull` as
+   well. Built or pulled, every D2S image has to be the new one before step 5.
 4. **Bring two smaller settings in line with the example compose file.** Remove
    the published `7800:7800` port from `pg_tileserv`, which let clients reach
    it without a tile signature. Add `X-Annotation-ID X-Data-Product-ID` to the
