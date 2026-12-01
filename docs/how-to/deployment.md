@@ -94,28 +94,49 @@ unable to start or the map without raster tiles.
    startup while `SECRET_KEY` in `backend.env` or `TILE_SIGNING_SECRET_KEY` in
    `.env` starts with `CHANGEME`. Generate each value with
    `openssl rand -hex 32`. A new `SECRET_KEY` logs out existing sessions.
-   Quickstart deployments only need to set `SECRET_KEY`. Leave `db.env` alone:
-   a new database password would no longer match the existing database.
+   Leave `db.env` alone: a new database password would no longer match the
+   existing database.
 2. **Move TiTiler to 2.2.1**, as described under [Upgrading](#upgrading), and
    replace the `titiler` `environment` block in your compose file with the one
    in `docker-compose.prod.example.yml`. Several of the old settings no longer
    exist, and `GDAL_CACHEMAX` is now megabytes per worker rather than a
    percentage.
-3. **Rebuild varnish together with the backend**, as described in
-   [Tile signature format](#tile-signature-format).
-4. **Build the backend image with `docker compose build --pull`.** It now
-   installs its dependencies with uv on top of `gdslab/d2s-geo-base`. The conda
-   `environment.yml` and lock file are gone.
-5. **Bring two smaller settings in line with the example compose file.** Remove
+3. **Rebuild every image in one pass with `docker compose build --pull`**, and
+   do not restart anything until step 5. The tile signature check is baked into
+   the varnish image and has to match the backend running beside it (see
+   [Tile signature format](#tile-signature-format)). A new varnish beside an
+   old backend, or the reverse, returns HTTP 403 on every raster tile. The
+   backend image now installs its dependencies with uv on top of
+   `gdslab/d2s-geo-base`. The conda `environment.yml` and lock file are gone.
+4. **Bring two smaller settings in line with the example compose file.** Remove
    the published `7800:7800` port from `pg_tileserv`, which let clients reach
    it without a tile signature. Add `X-Annotation-ID X-Data-Product-ID` to the
    tusd `-hooks-http-forward-headers` list, which annotation attachment uploads
    need.
-6. **Start the stack.** The backend applies the eleven new database migrations
+5. **Start the stack.** The backend applies the eleven new database migrations
    on startup. None of them drops or renames an existing table or column.
-7. **Run the file size backfill once.** Until you do, data uploaded before the
+6. **Run the file size backfill once.** Until you do, data uploaded before the
    upgrade counts as zero on the admin storage pages. See
    [Backfill File Sizes](backfill-file-sizes.md).
+
+**Quickstart deployments** run prebuilt images from the tracked
+`docker-compose.quickstart.yml`, so there is nothing to build and steps 2 to 4
+arrive with the files and images you pull. In step 1, set only `SECRET_KEY`.
+Then update the checkout, pull the images, and start the stack:
+
+```bash
+git pull
+docker compose -f docker-compose.quickstart.yml pull
+python3 -m d2s_admin quickstart up
+```
+
+`quickstart up` does not pull, so without the second command the old images
+keep running. Finish with step 6, adding `-f docker-compose.quickstart.yml` to
+the `docker compose` commands in that guide.
+
+The quickstart file sets its own tile signing key, and it is the same in every
+installation. Keep a quickstart stack on the local machine, where that file
+binds it.
 
 #### API changes
 
