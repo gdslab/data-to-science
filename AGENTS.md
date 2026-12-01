@@ -65,6 +65,7 @@ Commit the manifest and the lockfile together. The backend image is built with `
 - pytest runs with `-n auto` (xdist), one database per worker. Tests must not depend on each other or on fixed row ids.
 - Suites gated by `ENABLE_STAC`, `ENABLE_CAMPAIGNS`, `ENABLE_IFORESTER`, `ENABLE_BREEDBASE`, and `MAIL_ENABLED` are skipped when the flag is off, including in CI. Enable the flag locally to run them.
 - A production host must pin its own config: `docker compose -f docker-compose.prod.yml` with its env files. Otherwise the development overrides load too, with their bind mounts and host ports.
+- Never create, move, or delete a `v*` git tag: pushing one publishes Docker images and drafts a release. The `D2S_VERSION` default in `docker-compose.quickstart.yml` and `version` in `CITATION.cff` change only in a release pull request. See [Cut a Release](docs/how-to/release.md).
 
 ### Shell and file access
 
@@ -138,6 +139,7 @@ History before this convention used imperative titles with no prefix, and pull r
 `.github/PULL_REQUEST_TEMPLATE.md` is the source of truth for pull request structure. It pre-fills the description on GitHub. Fill in its sections rather than composing your own: delete the ones it marks optional when they do not apply, keep its Checklist, and do not tick a box you have not verified.
 
 - The title follows Conventional Commits, same as the commits. `.github/workflows/pr-title.yml` checks it.
+- A change that breaks an API client or an existing deployment puts `!` after the type or scope in the title (`feat(api)!: ...`) and fills in the template's Breaking Changes section. [Cut a Release](docs/how-to/release.md#choosing-the-version-number) defines what counts.
 - Pull requests merge with a merge commit, so every commit on the branch lands on `main` with its own message. There is no squash to clean them up afterwards.
 - Group the Changes bullets by area, adding areas beyond the four it lists (`CI`, `Docs`) when a change touches them. Nest sub-bullets under an area when one line cannot carry it.
 - Testing wants commands and their actual results, plus manual QA steps as a URL and the steps to follow. "All passing" without the command is not proof.
