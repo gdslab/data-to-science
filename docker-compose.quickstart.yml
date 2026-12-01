@@ -1,6 +1,9 @@
+# The D2S images are pinned to the release this file belongs to, so a checkout
+# of a release tag always runs the images built from it. Set D2S_VERSION to run
+# another version, for example D2S_VERSION=edge for what is on main.
 services:
   frontend:
-    image: gdslab/d2s-app:latest
+    image: gdslab/d2s-app:${D2S_VERSION:-2.0.0-rc.1}
     platform: linux/x86_64
     depends_on:
       - backend
@@ -24,7 +27,7 @@ services:
       - frontend.env
 
   backend:
-    image: gdslab/d2s-api:latest
+    image: gdslab/d2s-api:${D2S_VERSION:-2.0.0-rc.1}
     platform: linux/x86_64
     volumes:
       # - external-data:/srv/external-data
@@ -116,7 +119,7 @@ services:
       - no-new-privileges=true
 
   celery_worker:
-    image: gdslab/d2s-api:latest
+    image: gdslab/d2s-api:${D2S_VERSION:-2.0.0-rc.1}
     platform: linux/x86_64
     command: /app/celery/worker-start.sh
     volumes:
@@ -151,7 +154,7 @@ services:
       - db.env
 
   celery_beat:
-    image: gdslab/d2s-api:latest
+    image: gdslab/d2s-api:${D2S_VERSION:-2.0.0-rc.1}
     platform: linux/x86_64
     command: /app/celery/beat-start.sh
     volumes:
@@ -185,7 +188,7 @@ services:
       - db.env
 
   proxy:
-    image: gdslab/d2s-proxy:dev
+    image: gdslab/d2s-proxy:${D2S_VERSION:-2.0.0-rc.1}-dev
     platform: linux/x86_64
     tmpfs:
       - /tmp
@@ -209,7 +212,7 @@ services:
       - no-new-privileges=true
 
   varnish:
-    image: gdslab/d2s-varnish:latest
+    image: gdslab/d2s-varnish:${D2S_VERSION:-2.0.0-rc.1}
     tmpfs:
       - /var/lib/varnish/varnishd:exec
     command: "-p default_keep=300"
