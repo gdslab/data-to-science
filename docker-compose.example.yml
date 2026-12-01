@@ -73,6 +73,8 @@ services:
   pgadmin:
     image: dpage/pgadmin4:9.12.0
     platform: linux/x86_64
+    ports:
+      - "127.0.0.1:5050:80"
     restart: always
     depends_on:
       db:
@@ -161,7 +163,6 @@ services:
       - db
     environment:
       - TILE_SIGNING_SECRET_KEY=${TILE_SIGNING_SECRET_KEY}
-      - FLOWER_BASIC_AUTH=${FLOWER_BASIC_AUTH:-}
     env_file:
       - backend.env
       - db.env
