@@ -50,7 +50,7 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
     git log --oneline --merges --first-parent vA.B.C..upstream/main
     ```
 
-2. **Smoke-test what is on `main`.** Every merge publishes `:edge` images:
+2. **Smoke-test what is on `main`**, from a working tree at `upstream/main`, so the quickstart file you test is the one being released. Every merge publishes `:edge` images:
 
     ```bash
     D2S_VERSION=edge docker compose -f docker-compose.quickstart.yml pull
@@ -70,6 +70,8 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
     ```
 
     Tag that commit rather than `upstream/main`, which is a later commit if another pull request has merged in the meantime.
+
+    If anything besides the release pull request merged after step 1, check it against the table before you tag. A change that needs a bigger bump makes this version wrong: open a new release pull request with the right one and tag its merge commit instead.
 
     Do not leave a gap here. Between the merge and the end of the workflow, the quickstart file on `main` names images that do not exist yet.
 
