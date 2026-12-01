@@ -41,6 +41,8 @@ The `Images` workflow refuses a release tag unless both match it. The `version` 
 
 ## Steps
 
+In the commands in this guide, `upstream` is your git remote for `gdslab/data-to-science`.
+
 1. **Decide the version** from the open `Release check` issue and the table above. The issue suggests a number from the pull request titles alone, so read the pull requests it marks as having upgrade notes first. To refresh the issue, run the `Release check` workflow by hand.
 
 2. **Smoke-test what is on `main`.** Every merge publishes `:edge` images:
@@ -54,13 +56,15 @@ The `Images` workflow refuses a release tag unless both match it. The `version` 
 
 3. **Open the release pull request**, titled `chore: release vX.Y.Z`. Set the new default on the six image lines in `docker-compose.quickstart.yml`, and `version` and `date-released` in `CITATION.cff`.
 
-4. **Merge it, then tag the merge commit straight away** and push the tag. Here `upstream` is your remote for `gdslab/data-to-science`:
+4. **Merge it, then tag the merge commit straight away** and push the tag. Here `<sha>` is the merge commit GitHub shows on the merged pull request:
 
     ```bash
     git fetch upstream
-    git tag vX.Y.Z upstream/main
+    git tag vX.Y.Z <sha>
     git push upstream vX.Y.Z
     ```
+
+    Tag that commit rather than `upstream/main`, which is a later commit if another pull request has merged in the meantime.
 
     Do not leave a gap here. Between the merge and the end of the workflow, the quickstart file on `main` names images that do not exist yet.
 
