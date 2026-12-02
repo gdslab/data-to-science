@@ -63,10 +63,16 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
 
     Just before merging it, check anything else that has merged since step 1 against the table. If one of those changes needs a bigger bump, correct the version in this pull request first.
 
-4. **Merge it, then tag the merge commit straight away** and push the tag. Here `<sha>` is the merge commit GitHub shows on the merged pull request:
+4. **Merge it, then tag the merge commit straight away** and push the tag. Here `<sha>` is the merge commit GitHub shows on the merged pull request. Start by listing what that commit will release:
 
     ```bash
     git fetch upstream
+    git log --oneline --merges --first-parent vA.B.C..<sha>
+    ```
+
+    If a pull request slipped in after your last check and needs a bigger bump, do not tag. Merge a second release pull request with the corrected version, and tag its merge commit instead. Otherwise:
+
+    ```bash
     git tag vX.Y.Z <sha>
     git push upstream vX.Y.Z
     ```
