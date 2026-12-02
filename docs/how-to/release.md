@@ -41,7 +41,7 @@ The `Images` workflow refuses a release tag unless both match it. The `version` 
 
 ## Steps
 
-In the commands in this guide, `upstream` is your git remote for `gdslab/data-to-science`.
+In the commands in this guide, `upstream` is your git remote for `gdslab/data-to-science`, and `vA.B.C` is the previous release.
 
 1. **Decide the version** from the open `Release check` issue and the table above. The issue suggests a number from the pull request titles alone, so read the pull requests it marks as having upgrade notes first. To refresh the issue, run the `Release check` workflow by hand.
 
