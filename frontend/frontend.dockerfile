@@ -4,7 +4,9 @@ WORKDIR /app/
 
 COPY ./package.json ./yarn.lock ./
 
-RUN yarn install
+# --frozen-lockfile stops on a lockfile that does not cover package.json, but
+# not on a `resolutions` entry the lockfile lacks. The integrity check does.
+RUN yarn install --frozen-lockfile && yarn check --integrity
 
 COPY . .
 
