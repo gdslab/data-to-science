@@ -189,3 +189,30 @@ docker compose exec backend bash /app/scripts/verify_geo_stack.sh
 It asserts the GDAL drivers and PDAL stages the application uses, checks that the
 Python bindings and the command line tools report the same versions, and exercises
 paths the test suite does not cover, such as CSF pipelines and COG conversion.
+
+## Frontend dependencies
+
+Frontend dependencies are declared in `frontend/package.json` and locked in
+`frontend/yarn.lock` by Yarn 1, the version the `packageManager` field names and the
+frontend images run. To add or change one, use the Yarn inside the container and
+commit both files:
+
+```bash
+docker compose exec frontend yarn add <package>
+```
+
+Do not regenerate the lock file with a newer Yarn on the host. Yarn 2 and later write
+a format that Yarn 1 cannot read.
+
+Committing both matters: the images install with `yarn install --frozen-lockfile` and
+then run `yarn check --integrity`, and one of the two fails when `yarn.lock` no longer
+describes `package.json`. Without them the build installs whatever is newest on the
+registry that day, and stops matching what was tested.
+
+The development container keeps `node_modules` in a volume of its own, which outlives
+a rebuild of the image. After pulling a change to `yarn.lock`, bring a container you
+already have to the locked versions:
+
+```bash
+docker compose exec frontend yarn install --frozen-lockfile
+```
