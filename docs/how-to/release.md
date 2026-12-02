@@ -70,7 +70,7 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
     git log --oneline --merges --first-parent vA.B.C..<sha>
     ```
 
-    If a pull request slipped in after your last check and needs a bigger bump, do not tag. Merge a second release pull request with the corrected version, and tag its merge commit instead. Otherwise:
+    If a pull request slipped in after your last check and needs a bigger bump, do not tag. Merge a second release pull request with the corrected version, and start this step again with its merge commit. Otherwise:
 
     ```bash
     git tag vX.Y.Z <sha>
@@ -94,6 +94,8 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
     python3 -m d2s_admin quickstart up
     python3 -m d2s_admin createsuperuser
     ```
+
+    Then repeat the checks from step 2: log in, upload a GeoTIFF, and check that raster and vector tiles draw. This is the one test of the published images, and of anything that merged after step 2.
 
 8. **Publish the draft release.**
 
