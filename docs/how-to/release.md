@@ -85,11 +85,11 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
 
 6. **Write the notes in the draft.** Fill in Highlights and Upgrade notes above the generated list of pull requests. Take the upgrade notes from the Breaking Changes section of each listed pull request, and credit anyone who reported a security issue fixed in this release.
 
-7. **Smoke-test from the tag** in a clean checkout:
+7. **Smoke-test from the tag** in a clean checkout. First stop the step 2 stack with `python3 -m d2s_admin quickstart down` in that working tree, because it holds port 8000. Clone into a directory named for the version, not `data-to-science`: Compose names a stack's volumes after its directory, so a second checkout called `data-to-science` would start on the first one's database.
 
     ```bash
-    git clone --branch vX.Y.Z https://github.com/gdslab/data-to-science
-    cd data-to-science
+    git clone --branch vX.Y.Z https://github.com/gdslab/data-to-science d2s-vX.Y.Z
+    cd d2s-vX.Y.Z
     python3 -m d2s_admin quickstart init
     python3 -m d2s_admin quickstart up
     python3 -m d2s_admin createsuperuser
