@@ -288,6 +288,11 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
         if: steps.published.outputs.skip != 'true' && steps.head.outputs.skip != 'true'
 
+      - name: Note the build time
+        id: time
+        if: steps.published.outputs.skip != 'true' && steps.head.outputs.skip != 'true'
+        run: echo "now=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       # Each image has its own cache scope. backend.yml and geo-base.yml write
       # the default scope, and the backend build there installs the dev
       # dependencies, so its layers are not the ones this build needs.
@@ -302,10 +307,21 @@ jobs:
           file: ${{ matrix.context }}/${{ matrix.file }}
           build-args: ${{ matrix.name == 'api' && format('GEO_BASE_IMAGE={0}', steps.geo.outputs.ref) || matrix.args }}
           tags: ${{ env.REF }}
+          # An image keeps the labels of the image it is built on unless they
+          # are set again. The nginx image under d2s-app and d2s-proxy sets
+          # maintainer and every org.opencontainers label below, so all of
+          # them are set here and the result describes D2S, not nginx. A label
+          # cannot be removed, only emptied, hence maintainer.
           labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.description=Data to Science (D2S) ${{ matrix.name }} image
+            org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.plan.outputs.sha }}
             org.opencontainers.image.version=${{ needs.plan.outputs.version }}
+            org.opencontainers.image.created=${{ steps.time.outputs.now }}
+            org.opencontainers.image.licenses=MIT
+            maintainer=
             ${{ matrix.name == 'api' && format('io.d2s.geo-base={0}', steps.geo.outputs.ref) || '' }}
           push: ${{ needs.plan.outputs.push == 'true' }}
           cache-from: type=gha,scope=images-${{ matrix.name }}
