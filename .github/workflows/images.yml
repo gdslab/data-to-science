@@ -1,0 +1,462 @@
+name: Images
+
+# Publishes the images docker-compose.quickstart.yml pulls: d2s-app (frontend),
+# d2s-api (backend), d2s-proxy (nginx, in its prod and dev variants) and
+# d2s-varnish.
+#
+#   push to main       :edge, so what is on main can be run before it is released
+#   push of a v* tag   :X.Y.Z for each image, :latest when the tag is the newest
+#                      stable version, and a draft GitHub Release
+#   workflow_dispatch  a build that pushes nothing unless asked to; given a tag,
+#                      a re-run of that release with this file as it is on main
+#
+# Nothing runs unless the repository variable IMAGE_NAMESPACE is set (gdslab for
+# this repository). That keeps a fork from publishing, and lets this file merge
+# before the Docker Hub token exists. Publishing also needs the variable
+# DOCKERHUB_USERNAME and the secret DOCKERHUB_TOKEN.
+#
+# Every action is pinned to the commit behind its tag, as pr-title.yml does:
+# these jobs hold a registry token, and a tag can be moved to other code.
+#
+# A run in progress is never cancelled. Stopping a release between two image
+# pushes would leave a version half published.
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing v* tag to build. Empty builds the selected branch as edge.
+        type: string
+        default: ""
+      push:
+        description: Push the images. Off only builds them.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A dispatch for a tag shares its group with the push of that tag, so the two
+# cannot both find a version unpublished and then both publish it.
+#
+# A dispatch that pushes nothing gets a group of its own. In a publishing
+# group it would take the place of a run waiting there, and that run's commit
+# would then never be published.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && !inputs.push && format('build-only-{0}', github.run_id) || inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Decides what this run builds, and refuses a release that is not ready
+  # before anything is pushed.
+  plan:
+    if: vars.IMAGE_NAMESPACE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+      push: ${{ steps.plan.outputs.push }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      previous: ${{ steps.plan.outputs.previous }}
+    steps:
+      # Full history and every tag: the checks below ask whether the tag is on
+      # main and which stable tag came before it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          fetch-depth: 0
+
+      - name: Plan the build
+        id: plan
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUSH: ${{ inputs.push }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ] && [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+
+          sha="$(git rev-parse HEAD)"
+          push=true
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            push="$INPUT_PUSH"
+          fi
+          prerelease=false
+          previous=""
+
+          if [ -z "$tag" ]; then
+            mode=edge
+            version=edge
+            # Only main is published as edge. From any other branch this is a
+            # build test.
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              push=false
+            fi
+          else
+            mode=release
+            version="${tag#v}"
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
+              || fail "$tag is not vX.Y.Z or vX.Y.Z-suffix"
+            git merge-base --is-ancestor "$sha" origin/main \
+              || fail "$tag points at a commit that is not on main"
+
+            if [[ "$version" == *-* ]]; then
+              # X.Y.Z-dev is the tag of the proxy's dev variant for X.Y.Z.
+              [[ "$version" != *-dev ]] \
+                || fail "$tag would publish over the d2s-proxy dev variant of ${version%-dev}; use another suffix"
+              # A pre-release is cut from main as it stands, so the version
+              # the repository declares is not checked.
+              prerelease=true
+              previous="$(git describe --tags --abbrev=0 "$sha^" 2>/dev/null || true)"
+            else
+              # The quickstart file is what a release means to the people
+              # running it: a checkout of this tag has to pull these images.
+              # Every d2s-* image line is checked, so one left on a fixed tag
+              # such as latest is refused as well.
+              want="\${D2S_VERSION:-$version}"
+              images="$(grep -E '^\s*image:\s*\S*/d2s-' docker-compose.quickstart.yml || true)"
+              [ -n "$images" ] \
+                || fail "docker-compose.quickstart.yml names no D2S image"
+              while IFS= read -r line; do
+                ref="${line#*image:}"
+                ref="${ref//[[:space:]]/}"
+                case "$ref" in
+                  */d2s-app:"$want" | */d2s-api:"$want" | */d2s-varnish:"$want") ;;
+                  */d2s-proxy:"$want"-dev) ;;
+                  *) fail "docker-compose.quickstart.yml: $ref does not default to $version" ;;
+                esac
+              done <<<"$images"
+              cited="$(sed -n 's/^version: *"\{0,1\}\([^" ]*\)"\{0,1\} *$/\1/p' CITATION.cff)"
+              [ "$cited" = "$version" ] \
+                || fail "CITATION.cff gives version '$cited', not $version"
+
+              # The generated notes start at the stable release before this
+              # one, so they also cover what its pre-releases contained.
+              stable="$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)"
+              previous="$(grep -B 1 -x -F "$tag" <<<"$stable" | grep -v -x -F "$tag" || true)"
+            fi
+          fi
+
+          {
+            echo "mode=$mode"
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "sha=$sha"
+            echo "push=$push"
+            echo "prerelease=$prerelease"
+            echo "previous=$previous"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $mode $version from $sha (push=$push)"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      # One image failing does not stop the others, so re-running the failed
+      # jobs rebuilds only what is missing.
+      fail-fast: false
+      matrix:
+        include:
+          # The frontend reads VITE_STAC_ENABLED when it is compiled, not when
+          # it starts, so this image cannot turn the STAC pages on. The value
+          # is the one docker-compose.prod.example.yml builds with.
+          - name: app
+            image: d2s-app
+            context: frontend
+            file: frontend.prod.dockerfile
+            args: VITE_STAC_ENABLED=false
+          # GEO_BASE_IMAGE is added below, once its digest is known.
+          - name: api
+            image: d2s-api
+            context: backend
+            file: backend.dockerfile
+            args: ""
+          - name: proxy
+            image: d2s-proxy
+            context: nginx
+            file: nginx.dockerfile
+            args: DEFAULT_CONF=prod
+          # The quickstart stack serves plain HTTP on localhost, which is what
+          # the dev template is for. The prod one tells tusd it is behind TLS.
+          - name: proxy-dev
+            image: d2s-proxy
+            suffix: -dev
+            context: nginx
+            file: nginx.dockerfile
+            args: DEFAULT_CONF=dev
+          - name: varnish
+            image: d2s-varnish
+            context: varnish
+            file: varnish.dockerfile
+            args: ""
+    env:
+      REF: ${{ vars.IMAGE_NAMESPACE }}/${{ matrix.image }}:${{ needs.plan.outputs.version }}${{ matrix.suffix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+
+      # frontend/.env is not tracked, and without it the build has no API
+      # path. The tracked example is what defines the public image.
+      - name: Give the frontend build its environment file
+        if: matrix.name == 'app'
+        run: cp frontend/.env.example frontend/.env
+
+      - name: Log in to Docker Hub
+        if: needs.plan.outputs.push == 'true'
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+      # A version tag is written once. On a re-run, an image that already
+      # exists is left as it was published instead of being rebuilt from base
+      # images that may have moved since.
+      #
+      # Only the registry saying the tag is not there lets the build go ahead.
+      # A timeout or a rate limit says nothing about whether it exists, and
+      # building then could replace a published version.
+      - name: Skip a version that is already published
+        id: published
+        if: needs.plan.outputs.mode == 'release' && needs.plan.outputs.push == 'true'
+        run: |
+          if output="$(docker buildx imagetools inspect "$REF" 2>&1)"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "$REF is already published; leaving it as it is"
+          elif grep -q -e ': not found$' -e 'repository does not exist' <<<"$output"; then
+            echo "$REF is not published yet"
+          else
+            echo "$output"
+            echo "::error::Could not tell whether $REF is already published"
+            exit 1
+          fi
+
+      # A re-run of an old run keeps the plan it was given. Re-running one
+      # failed image after a later commit has published would put that image
+      # back on the older commit and leave the others on the newer one. Only
+      # the commit main points at now may become edge.
+      - name: Skip an edge build that main has moved past
+        id: head
+        if: needs.plan.outputs.mode == 'edge' && needs.plan.outputs.push == 'true'
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          set -euo pipefail
+          head="$(git ls-remote origin refs/heads/main | cut -f 1)"
+          if [ -z "$head" ]; then
+            echo "::error::Could not read where main points"
+            exit 1
+          fi
+          if [ "$head" != "$SHA" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::main is at $head now; $SHA is not published as edge"
+          fi
+
+      # The api image builds FROM a mutable tag. It is resolved to a digest
+      # here, only when the image is going to be built, so the build names its
+      # base exactly and records it in a label.
+      - name: Resolve the geo base image
+        id: geo
+        if: matrix.name == 'api' && steps.published.outputs.skip != 'true' && steps.head.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          tag="$(grep -oPm1 '^ARG GEO_BASE_IMAGE=\K\S+' backend/backend.dockerfile || true)"
+          if [ -z "$tag" ]; then
+            echo "::error::No GEO_BASE_IMAGE default found in backend/backend.dockerfile"
+            exit 1
+          fi
+          digest="$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r .digest)"
+          if [[ "$digest" != sha256:* ]]; then
+            echo "::error::Could not resolve $tag to a digest"
+            exit 1
+          fi
+          echo "ref=${tag%%:*}@${digest}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        if: steps.published.outputs.skip != 'true' && steps.head.outputs.skip != 'true'
+
+      - name: Note the build time
+        id: time
+        if: steps.published.outputs.skip != 'true' && steps.head.outputs.skip != 'true'
+        run: echo "now=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      # Each image has its own cache scope. backend.yml and geo-base.yml write
+      # the default scope, and the backend build there installs the dev
+      # dependencies, so its layers are not the ones this build needs.
+      #
+      # Only edge runs write the cache. A cache written from a tag can be read
+      # by no other ref, and would spend the repository's quota for nothing.
+      - name: Build the image
+        if: steps.published.outputs.skip != 'true' && steps.head.outputs.skip != 'true'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.context }}/${{ matrix.file }}
+          build-args: ${{ matrix.name == 'api' && format('GEO_BASE_IMAGE={0}', steps.geo.outputs.ref) || matrix.args }}
+          tags: ${{ env.REF }}
+          # An image keeps the labels of the image it is built on unless they
+          # are set again. The nginx image under d2s-app and d2s-proxy sets
+          # maintainer and every org.opencontainers label below, so all of
+          # them are set here and the result describes D2S, not nginx. A label
+          # cannot be removed, only emptied, hence maintainer.
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.description=Data to Science (D2S) ${{ matrix.name }} image
+            org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.plan.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.plan.outputs.version }}
+            org.opencontainers.image.created=${{ steps.time.outputs.now }}
+            org.opencontainers.image.licenses=MIT
+            maintainer=
+            ${{ matrix.name == 'api' && format('io.d2s.geo-base={0}', steps.geo.outputs.ref) || '' }}
+          push: ${{ needs.plan.outputs.push == 'true' }}
+          cache-from: type=gha,scope=images-${{ matrix.name }}
+          cache-to: ${{ needs.plan.outputs.mode == 'edge' && needs.plan.outputs.push == 'true' && format('type=gha,mode=max,scope=images-{0}', matrix.name) || '' }}
+
+  # Runs only once every image is published, so latest never points at a
+  # release with an image missing.
+  release:
+    needs: [plan, build]
+    if: needs.plan.outputs.mode == 'release' && needs.plan.outputs.push == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One release job at a time across every tag, so one release cannot move
+    # the aliases between another's newest-version check and its writes. Each
+    # job that has to wait keeps its place: by default a third job would take
+    # the place of the one already waiting, which would then never draft its
+    # release.
+    concurrency:
+      group: images-release
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+    env:
+      NAMESPACE: ${{ vars.IMAGE_NAMESPACE }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      PREVIOUS: ${{ needs.plan.outputs.previous }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+      # latest follows the newest stable version that has all five images in
+      # the registry, whichever tag this job is for. The registry is asked,
+      # not the tag list: a newer tag that was refused, or is still building,
+      # has nothing for latest to point at. It is asked now, as the aliases
+      # are about to move, and not when the run started.
+      #
+      # Every stable release job lands the aliases on that same version, so a
+      # job that failed between two alias writes is put right by its own
+      # re-run or by the next release, and a re-run of an older tag cannot
+      # take latest back.
+      #
+      # d2s-proxy:dev moves with latest because quickstart files from before
+      # the version pin name that tag.
+      - name: Point latest at the newest published release
+        if: needs.plan.outputs.prerelease != 'true'
+        run: |
+          set -euo pipefail
+
+          # Succeeds when every image of version $1 is published and fails
+          # when one is missing. Stops the job when the registry cannot say.
+          published() {
+            local ref output
+            for ref in d2s-app:"$1" d2s-api:"$1" d2s-proxy:"$1" d2s-proxy:"$1"-dev d2s-varnish:"$1"; do
+              if output="$(docker buildx imagetools inspect "$NAMESPACE/$ref" 2>&1)"; then
+                continue
+              fi
+              if grep -q -e ': not found$' -e 'repository does not exist' <<<"$output"; then
+                return 1
+              fi
+              echo "$output"
+              echo "::error::Could not tell whether $NAMESPACE/$ref is published"
+              exit 1
+            done
+            return 0
+          }
+
+          # Stable tags newer than this one, newest first.
+          tags="$(gh api "repos/$GH_REPO/tags" --paginate --jq '.[].name')"
+          newer="$(printf '%s\n' "$tags" "$TAG" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -rVu | awk -v tag="$TAG" '$0 == tag { seen = 1 } !seen')"
+
+          target="$VERSION"
+          while IFS= read -r candidate; do
+            if [ -n "$candidate" ] && published "${candidate#v}"; then
+              target="${candidate#v}"
+              break
+            fi
+          done <<<"$newer"
+          if [ "$target" != "$VERSION" ]; then
+            echo "$target is the newest published stable version; latest follows it, not $VERSION"
+          fi
+
+          for image in d2s-app d2s-api d2s-proxy d2s-varnish; do
+            docker buildx imagetools create --tag "$NAMESPACE/$image:latest" "$NAMESPACE/$image:$target"
+          done
+          docker buildx imagetools create --tag "$NAMESPACE/d2s-proxy:dev" "$NAMESPACE/d2s-proxy:$target-dev"
+
+      # A draft, so the notes are read and the release is smoke-tested before
+      # anyone is told about it. A re-run leaves an existing draft alone
+      # rather than overwrite what a maintainer has written into it.
+      - name: Draft the GitHub Release
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "A release for $TAG already exists; leaving it as it is"
+            exit 0
+          fi
+
+          {
+            echo "## Highlights"
+            echo
+            echo "_Write two or three sentences on what this release is for._"
+            echo
+            echo "## Upgrade notes"
+            echo
+            echo "_List what an operator or an API client has to do, or write \"None\"._"
+            echo
+            echo "## Images"
+            echo
+            for ref in d2s-app:"$VERSION" d2s-api:"$VERSION" d2s-proxy:"$VERSION" d2s-proxy:"$VERSION"-dev d2s-varnish:"$VERSION"; do
+              digest="$(docker buildx imagetools inspect "$NAMESPACE/$ref" --format '{{json .Manifest}}' | jq -r .digest)"
+              echo "- \`$NAMESPACE/$ref\` (\`$digest\`)"
+            done
+            echo
+            # Read from the published image, not from this run's plan: on a
+            # re-run the image may have been built earlier, on another base.
+            geo_base="$(docker buildx imagetools inspect "$NAMESPACE/d2s-api:$VERSION" --format '{{json .Image}}' | jq -r '.config.Labels["io.d2s.geo-base"] // empty')"
+            if [ -n "$geo_base" ]; then
+              echo "\`d2s-api\` is built on \`$geo_base\`."
+              echo
+            fi
+          } > notes.md
+
+          args=(--draft --verify-tag --title "$TAG" --notes-file notes.md --generate-notes)
+          if [ -n "$PREVIOUS" ]; then
+            args+=(--notes-start-tag "$PREVIOUS")
+          fi
+          if [ "$PRERELEASE" = true ]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$TAG" "${args[@]}"
