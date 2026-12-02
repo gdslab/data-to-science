@@ -45,7 +45,7 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
 
 1. **Decide the version** from the open `Release check` issue and the table above. The issue suggests a number from the pull request titles alone, so read the pull requests it marks as having upgrade notes first. To refresh the issue, run the `Release check` workflow by hand.
 
-2. **Smoke-test what is on `main`.** Every merge publishes `:edge` images:
+2. **Smoke-test what is on `main`**, from a working tree at `upstream/main`, so the quickstart file you test is the one being released. Every merge publishes `:edge` images:
 
     ```bash
     D2S_VERSION=edge docker compose -f docker-compose.quickstart.yml pull
@@ -56,10 +56,18 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
 
 3. **Open the release pull request**, titled `chore: release vX.Y.Z`. Set the new default on the six image lines in `docker-compose.quickstart.yml`, and `version` and `date-released` in `CITATION.cff`.
 
-4. **Merge it, then tag the merge commit straight away** and push the tag. Here `<sha>` is the merge commit GitHub shows on the merged pull request:
+    Just before merging it, check anything else that has merged since step 1 against the table. If one of those changes needs a bigger bump, correct the version in this pull request first.
+
+4. **Merge it, then tag the merge commit straight away** and push the tag. Here `<sha>` is the merge commit GitHub shows on the merged pull request. Start by listing what that commit will release:
 
     ```bash
     git fetch upstream
+    git log --oneline --merges --first-parent vA.B.C..<sha>
+    ```
+
+    If a pull request slipped in after your last check and needs a bigger bump, do not tag. Merge a second release pull request with the corrected version, and start this step again with its merge commit. Otherwise:
+
+    ```bash
     git tag vX.Y.Z <sha>
     git push upstream vX.Y.Z
     ```
@@ -81,6 +89,8 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
     python3 -m d2s_admin quickstart up
     python3 -m d2s_admin createsuperuser
     ```
+
+    Then repeat the checks from step 2: log in, upload a GeoTIFF, and check that raster and vector tiles draw. This is the one test of the published images, and of anything that merged after step 2.
 
 8. **Publish the draft release**, and close the `Release check` issue.
 
