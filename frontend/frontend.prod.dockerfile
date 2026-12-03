@@ -23,6 +23,9 @@ FROM nginxinc/nginx-unprivileged:latest
 WORKDIR /etc/nginx
 
 COPY --from=build-stage /app/dist /usr/share/nginx/html
+# The page as built, outside the web root. docker-entrypoint.sh writes
+# index.html from it when the container starts.
+COPY --from=build-stage /app/dist/index.html /usr/share/nginx/index.built.html
 
 COPY docker-entrypoint.sh /
 COPY ./frontend.nginx.conf ./conf.d/default.conf
@@ -30,7 +33,7 @@ COPY ./frontend.nginx.conf ./conf.d/default.conf
 USER root
 
 RUN touch /usr/share/nginx/html/config.json
-RUN chown 101:101 /usr/share/nginx/html/config.json
+RUN chown 101:101 /usr/share/nginx/html/config.json /usr/share/nginx/html/index.html
 RUN chmod +x /docker-entrypoint.sh
 
 USER 101
