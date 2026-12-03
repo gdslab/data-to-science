@@ -25,16 +25,25 @@ function withBuildDefault(runtime: unknown, built: string | undefined) {
   return value !== '' ? value : built;
 }
 
+// The app is not drawn until config.json is read, so a request that stalls
+// is abandoned after this long and the build's settings are used instead.
+const CONFIG_TIMEOUT_MS = 5000;
+
 let config = fromSettings(
   import.meta.env.VITE_STAC_ENABLED,
   import.meta.env.VITE_SHOW_CONTACT_FORM
 );
 let loading: Promise<RuntimeConfig> | undefined;
 
-/** Reads config.json once. Resolves with the build's settings if it fails. */
+/**
+ * Reads config.json once. Resolves with the build's settings if it fails or
+ * takes longer than CONFIG_TIMEOUT_MS.
+ */
 export function loadRuntimeConfig(): Promise<RuntimeConfig> {
   if (!loading) {
-    loading = fetch('/config.json')
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CONFIG_TIMEOUT_MS);
+    loading = fetch('/config.json', { signal: controller.signal })
       .then((response) => response.json())
       .then((runtime) => {
         config = fromSettings(
@@ -52,7 +61,8 @@ export function loadRuntimeConfig(): Promise<RuntimeConfig> {
       .catch((error) => {
         console.error('Failed to load config.json:', error);
         return config;
-      });
+      })
+      .finally(() => clearTimeout(timer));
   }
   return loading;
 }
