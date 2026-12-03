@@ -136,3 +136,9 @@ Fork the repository, create a feature branch, and open a pull request against th
 Please call out any database migrations or new environment variables so reviewers can update their local setup, and include screenshots for UI changes.
 
 Pull requests opened before this convention used a `[Type]` prefix in the title. For reading older history: `[Bug]` is `fix`, `[Feature]` and `[Enhancement]` are `feat`, `[Docs]` is `docs`, and `[Chore]` is `chore`.
+
+### Releases
+
+Releases are cut about once a month, and sooner for a security fix. Version numbers follow [Semantic Versioning](https://semver.org/), so the next one depends on what has merged.
+
+If your change means an operator or an API client has to do something on upgrade, say what in the Breaking Changes section of the pull request. That text becomes the release's upgrade notes. If something that worked stops working, also put `!` in the title, for example `feat(api)!: require a scope when creating an API key`. [Cut a Release](docs/how-to/release.md) has the rules and the release steps.

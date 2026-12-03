@@ -61,6 +61,7 @@ nav:
       - Work with Celery Tasks: how-to/celery-tasks.md
       - Generate Vector Format Files: how-to/generate-vector-formats.md
       - Backfill File Sizes: how-to/backfill-file-sizes.md
+      - Cut a Release: how-to/release.md
   - Reference:
       - reference/index.md
       - API: reference/api.md
