@@ -7,13 +7,14 @@ name: PR title
 # consistent where reviewers first read it. The types and scopes below are the
 # lists from AGENTS.md Section 4 and must move with them.
 #
-# pull_request_target rather than pull_request, on the action's own advice:
-# with pull_request the token is unavailable to a fork's run and the check
-# errors, and every outside contribution is a fork. The event is safe here
-# because nothing checks out or runs pull request code; the only step reads
-# the title through the API. It also means the configuration on main is what
-# runs, so a change to this file takes effect for the pull requests after the
-# one that merges it.
+# pull_request rather than pull_request_target, which the action's README
+# advises: since 2026-12-02 GitHub blocks pull_request_target on public
+# repositories that have no Actions policy allowing it, and every run of this
+# check ended in a startup failure. The only step reads the title through the
+# API, which the read-only token of a fork's run can do. It also means the
+# copy of this file in the pull request is what runs, so a pull request that
+# edits the types or scopes below is checked against its own lists. Review
+# such an edit as a change to the rule.
 #
 # No paths filter, for the reason backend.yml gives: a required check that a
 # filter skips is never reported, and the pull request waits on it forever.
@@ -24,7 +25,7 @@ name: PR title
 # without a new push.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -35,8 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Pinned to the commit behind the tag, not the tag: this job runs under
-      # pull_request_target with a token, and a tag can be moved to other code.
+      # Pinned to the commit behind the tag, not the tag: a tag can be moved
+      # to other code.
       - uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6.1.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
