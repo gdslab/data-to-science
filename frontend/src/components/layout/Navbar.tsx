@@ -18,6 +18,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 import AuthContext from '../../AuthContext';
+import { getRuntimeConfig } from '../../lib/runtimeConfig';
 import ContactFormModal from '../ContactForm';
 import { generateRandomProfileColor } from '../pages/auth/Profile';
 
@@ -40,7 +41,7 @@ const styles = {
 export default function Navbar() {
   const location = useLocation();
   const { user } = useContext(AuthContext);
-  const showContact = import.meta.env.VITE_SHOW_CONTACT_FORM !== '0';
+  const showContact = getRuntimeConfig().showContactForm;
 
   return (
     <Disclosure as="nav" className="bg-primary overflow-x-clip">

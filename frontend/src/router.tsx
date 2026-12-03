@@ -1,4 +1,8 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import {
+  createBrowserRouter,
+  LoaderFunctionArgs,
+  Navigate,
+} from 'react-router';
 
 // pages and data loaders
 import Dashboard from './components/pages/admin/Dashboard';
@@ -78,6 +82,22 @@ import Workspace, {
 import { RootPublic, RootProtected } from './components/layout/Root';
 import RootExplore from './components/layout/RootExplore';
 import { RequireAdmin, RequireAuth } from './AuthContext';
+import { getRuntimeConfig, loadRuntimeConfig } from './lib/runtimeConfig';
+
+// STAC can be turned on when the container starts, after this table is built,
+// so the STAC page and its loader read the setting when the route is visited.
+function ProjectSTAC() {
+  return getRuntimeConfig().stacEnabled ? (
+    <ProjectSTACPublishing />
+  ) : (
+    <STACDisabled />
+  );
+}
+
+async function projectSTACLoader(args: LoaderFunctionArgs) {
+  const { stacEnabled } = await loadRuntimeConfig();
+  return stacEnabled ? stacPublishingLoader(args) : null;
+}
 
 export const router = createBrowserRouter([
   {
@@ -215,21 +235,11 @@ export const router = createBrowserRouter([
                 path: '/projects/:projectId/modules',
                 element: <ProjectModules />,
               },
-              // Conditionally include STAC route based on environment variable
-              ...(import.meta.env.VITE_STAC_ENABLED === 'true'
-                ? [
-                    {
-                      path: '/projects/:projectId/stac',
-                      element: <ProjectSTACPublishing />,
-                      loader: stacPublishingLoader,
-                    },
-                  ]
-                : [
-                    {
-                      path: '/projects/:projectId/stac',
-                      element: <STACDisabled />,
-                    },
-                  ]),
+              {
+                path: '/projects/:projectId/stac',
+                element: <ProjectSTAC />,
+                loader: projectSTACLoader,
+              },
               {
                 path: '/projects/:projectId/campaigns/create',
                 element: <FieldCampaignCreate />,

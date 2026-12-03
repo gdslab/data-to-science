@@ -23,6 +23,7 @@ import { Team } from '../../teams/Teams';
 import { projectUpdateValidationSchema } from './validationSchema';
 
 import api from '../../../../api';
+import { getRuntimeConfig } from '../../../../lib/runtimeConfig';
 
 interface ProjectDetailEditForm {
   project: ProjectDetail;
@@ -228,7 +229,7 @@ export default function ProjectDetailEditForm({
               <LinkButton url={`/projects/${project.id}/modules`} size="sm">
                 Manage Modules
               </LinkButton>
-              {import.meta.env.VITE_STAC_ENABLED === 'true' && (
+              {getRuntimeConfig().stacEnabled && (
                 <LinkButton url={`/projects/${project.id}/stac`} size="sm">
                   Manage STAC
                 </LinkButton>
