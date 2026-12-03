@@ -170,9 +170,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The frontend reads VITE_STAC_ENABLED when it is compiled, not when
-          # it starts, so this image cannot turn the STAC pages on. The value
-          # is the one docker-compose.prod.example.yml builds with.
+          # The compiled value of VITE_STAC_ENABLED is only a default: a
+          # deployment turns the STAC pages on with VITE_STAC_ENABLED=true in
+          # frontend.env. The value is the one docker-compose.prod.example.yml
+          # builds with.
           - name: app
             image: d2s-app
             context: frontend
