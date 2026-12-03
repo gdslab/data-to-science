@@ -65,7 +65,7 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
     git log --oneline --merges --first-parent vA.B.C..<sha>
     ```
 
-    If a pull request slipped in after your last check and needs a bigger bump, do not tag. Merge a second release pull request with the corrected version, and start this step again with its merge commit. Otherwise:
+    If a pull request slipped in after your last check and needs a bigger bump, do not tag. Merge a second release pull request with the corrected version, and the corrected date if the day has changed, and start this step again with its merge commit. Otherwise:
 
     ```bash
     git tag vX.Y.Z <sha>
