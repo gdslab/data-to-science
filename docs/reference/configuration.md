@@ -18,7 +18,17 @@ D2S uses environment files to configure its services. This document describes al
 | `VITE_BREEDBASE_OAUTH_HOSTS` | BreedBase OAuth hosts as JSON (optional). Maps hostnames to their authorize URLs, e.g., `{"wheatcap.triticeaetoolbox.org":{"authorizeUrl":"https://wheatcap.triticeaetoolbox.org/brapi/authorize"}}`. Leave empty to disable BreedBase OAuth. |
 | `VITE_MAPBOX_ACCESS_TOKEN` | Mapbox access token for satellite imagery (optional). |
 | `VITE_MAPTILER_API_KEY` | Maptiler API key for OSM labels (optional). |
+| `VITE_META_DESCRIPTION` | Description for search results (optional). |
+| `VITE_META_OG_DESCRIPTION` | Description for social media shares (optional). |
+| `VITE_META_OG_IMAGE` | Full URL of the preview image for social media shares (optional). |
+| `VITE_META_OG_TITLE` | Title for social media shares (optional). |
+| `VITE_META_OG_TYPE` | Content type for social media shares, e.g., `website` (optional). |
+| `VITE_SHOW_CONTACT_FORM` | `1` shows "Contact Us" in the menu, `0` hides it (optional). Sending a message needs `MAIL_ENABLED=1` in `backend.env`. |
+| `VITE_STAC_ENABLED` | `true` turns on the STAC publishing pages, `false` turns them off (optional). Pair `true` with `ENABLE_STAC=true` in `backend.env`. |
+| `VITE_TITLE` | Page title (optional). |
 | `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key for bot protection on registration (optional). Leave empty to disable. Must be paired with `TURNSTILE_SECRET_KEY` in `backend.env`. |
+
+The frontend container reads these when it starts. `VITE_STAC_ENABLED`, `VITE_SHOW_CONTACT_FORM`, `VITE_TITLE`, and the `VITE_META_` settings are also compiled into the frontend when it is built, from `frontend/.env` below. A value set here replaces the compiled one; an empty or missing one keeps it. The published `gdslab/d2s-app` image is compiled from `frontend/.env.example`, with STAC and the contact form off.
 
 ## `backend.env`
 
@@ -76,6 +86,8 @@ You must provide a value for `SECRET_KEY` in your `backend.env` file. Use a cryp
 If you change `POSTGRES_USER` or `POSTGRES_HOST`, you must also update these environment variables with the new values under the `db` service in `docker-compose.yml`.
 
 ## `frontend/.env`
+
+These settings are compiled into the frontend when its image is built. Those that `frontend.env` also lists are defaults that a value there replaces when the container starts.
 
 | Variable | Description |
 |----------|-------------|

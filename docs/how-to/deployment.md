@@ -131,6 +131,18 @@ compose file explicitly, add that to each one, for example
    upgrade counts as zero on the admin storage pages. See
    [Backfill File Sizes](backfill-file-sizes.md).
 
+**Frontend settings in `frontend.env`.** The STAC pages, the "Contact Us" link,
+the page title, and the link-preview tags were fixed when the frontend image
+was built. They can now also be set in `frontend.env`, and a value there wins
+when the container starts. Check two things:
+
+- If your compose file or `frontend.env` sets `VITE_STAC_ENABLED` to a value
+  other than the build argument, the frontend now follows the environment.
+- The published `gdslab/d2s-app` image is built with STAC and the contact form
+  off. A deployment that runs it and uses them sets `VITE_STAC_ENABLED=true`
+  and `VITE_SHOW_CONTACT_FORM=1` in `frontend.env`, along with any of the
+  other settings listed in [Configuration](../reference/configuration.md#frontendenv).
+
 **Quickstart deployments** run prebuilt images from the tracked
 `docker-compose.quickstart.yml`, so there is nothing to build and steps 2 to 4
 arrive with the files and images you pull. In step 1, set only `SECRET_KEY`.

@@ -18,6 +18,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 import AuthContext from '../../AuthContext';
+import { getRuntimeConfig } from '../../lib/runtimeConfig';
 import ContactFormModal from '../ContactForm';
 import { generateRandomProfileColor } from '../pages/auth/Profile';
 
@@ -40,7 +41,10 @@ const styles = {
 export default function Navbar() {
   const location = useLocation();
   const { user } = useContext(AuthContext);
-  const showContact = import.meta.env.VITE_SHOW_CONTACT_FORM !== '0';
+  // Both the desktop and the mobile menu are drawn from this list.
+  const menuItems = getRuntimeConfig().showContactForm
+    ? navigation
+    : navigation.filter((item) => item.name !== 'CONTACT US');
 
   return (
     <Disclosure as="nav" className="bg-primary overflow-x-clip">
@@ -85,35 +89,31 @@ export default function Navbar() {
                 {user ? (
                   <div className="h-full hidden md:ml-6 md:block">
                     <div className="h-full flex items-center space-x-4">
-                      {navigation
-                        .filter(
-                          (item) => showContact || item.name !== 'CONTACT US'
-                        )
-                        .map((item) => {
-                          if (item.href) {
-                            return (
-                              <Link
-                                key={item.name}
-                                to={item.href}
-                                className={clsx(
-                                  'rounded-md px-3 py-2 text-md text-white visited:text-white',
-                                  location.pathname === item.href
-                                    ? 'font-semibold'
-                                    : 'hover:[text-shadow:0px_8px_16px_rgb(0_0_0/70%)]'
-                                )}
-                                aria-current={
-                                  location.pathname === item.href
-                                    ? 'page'
-                                    : undefined
-                                }
-                              >
-                                {item.name}
-                              </Link>
-                            );
-                          } else {
-                            return <div key={item.name}>{item.component}</div>;
-                          }
-                        })}
+                      {menuItems.map((item) => {
+                        if (item.href) {
+                          return (
+                            <Link
+                              key={item.name}
+                              to={item.href}
+                              className={clsx(
+                                'rounded-md px-3 py-2 text-md text-white visited:text-white',
+                                location.pathname === item.href
+                                  ? 'font-semibold'
+                                  : 'hover:[text-shadow:0px_8px_16px_rgb(0_0_0/70%)]'
+                              )}
+                              aria-current={
+                                location.pathname === item.href
+                                  ? 'page'
+                                  : undefined
+                              }
+                            >
+                              {item.name}
+                            </Link>
+                          );
+                        } else {
+                          return <div key={item.name}>{item.component}</div>;
+                        }
+                      })}
                     </div>
                   </div>
                 ) : null}
@@ -233,7 +233,7 @@ export default function Navbar() {
           {user ? (
             <DisclosurePanel className="md:hidden">
               <div className="space-y-1 px-2 pb-3 pt-2">
-                {navigation.map((item) => {
+                {menuItems.map((item) => {
                   if (item.href) {
                     return (
                       <DisclosureButton

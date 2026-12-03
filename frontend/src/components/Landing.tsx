@@ -2,6 +2,7 @@ import { useContext, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import AuthContext from '../AuthContext';
+import { getRuntimeConfig } from '../lib/runtimeConfig';
 import { Button, LandingButton } from './Buttons';
 
 import brandLogo from '../assets/d2s-logo-amber-text-white-symbol.svg';
@@ -20,12 +21,12 @@ export default function Landing() {
 
     if (user) {
       navigate('/home');
-    } else if (import.meta.env.VITE_STAC_ENABLED === 'true') {
+    } else if (getRuntimeConfig().stacEnabled) {
       navigate('/explore');
     }
   }, [navigate, user, authChecked]);
 
-  if (!authChecked || user || import.meta.env.VITE_STAC_ENABLED === 'true') {
+  if (!authChecked || user || getRuntimeConfig().stacEnabled) {
     return null;
   }
 
