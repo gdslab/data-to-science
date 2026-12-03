@@ -6,7 +6,7 @@ A release is a `vX.Y.Z` git tag. Pushing the tag is what publishes: the `Images`
 
 ## When to release
 
-- **Every month**, if anything has merged since the last release.
+- **Every month.** On the first of the month the `Release check` workflow opens an issue listing what has merged since the last release, or updates the one already open. If there is an issue, cut a release that week.
 - **Within three working days** of merging a security fix, or a fix for a regression in login, upload, or map tiles. [SECURITY.md](https://github.com/gdslab/data-to-science/blob/main/SECURITY.md) promises that fixes ship in the next tagged release, so that release should not wait for the month to end.
 - **Right after a change to `docker-compose.quickstart.yml`** that has to ship with new image code. Until the next release, that file on `main` describes images that have not been published under a version.
 
@@ -41,14 +41,9 @@ The `Images` workflow refuses a release tag unless both match it. The `version` 
 
 ## Steps
 
-In the commands in this guide, `upstream` is your git remote for `gdslab/data-to-science`.
+In the commands in this guide, `upstream` is your git remote for `gdslab/data-to-science`, and `vA.B.C` is the previous release.
 
-1. **Decide the version.** List what has merged since the last release and apply the table above. Read it from `upstream`, because a local `main` that is behind hides the newest merges:
-
-    ```bash
-    git fetch upstream
-    git log --oneline --merges --first-parent vA.B.C..upstream/main
-    ```
+1. **Decide the version** from the open `Release check` issue and the table above. The issue suggests a number from the pull request titles alone, so read the pull requests it marks as having upgrade notes first. To refresh the issue, run the `Release check` workflow by hand.
 
 2. **Smoke-test what is on `main`**, from a working tree at `upstream/main`, so the quickstart file you test is the one being released. Every merge publishes `:edge` images:
 
@@ -97,7 +92,7 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
 
     Then repeat the checks from step 2: log in, upload a GeoTIFF, and check that raster and vector tiles draw. This is the one test of the published images, and of anything that merged after step 2.
 
-8. **Publish the draft release.**
+8. **Publish the draft release**, and close the `Release check` issue.
 
 ## Pre-releases
 

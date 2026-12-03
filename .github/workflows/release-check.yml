@@ -1,0 +1,161 @@
+name: Release check
+
+# Keeps a release from being forgotten. On the first of each month it lists
+# what has merged to main since the last stable tag and puts that in an issue:
+# a new one, or the one already open, which it updates and comments on so the
+# reminder comes round again. With nothing unreleased it closes the issue.
+#
+# The issue also gives the version number the pull request titles point to
+# and what an upgrade will involve, which is where docs/how-to/release.md
+# starts a release from.
+#
+# A schedule fires in forks as well, so the job only runs on a schedule in the
+# canonical repository. A manual run works anywhere.
+
+on:
+  schedule:
+    - cron: "0 14 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+# One run at a time. Two at once could both find no open issue and both
+# create one.
+concurrency:
+  group: release-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'gdslab/data-to-science'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history and every tag, to find the last release and compare
+      # against it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Open, update or close the release check issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # One line per pull request, marked when its Breaking Changes section
+          # says more than "None". That section holds upgrade notes of every
+          # kind (a migration, a new setting), so the mark means "read this",
+          # not "this is a breaking change". Only "!" in a title means that.
+          #
+          # Each line starts with the merge commit and a tab, which the script
+          # below uses and then removes.
+          LIST_FILTER: |
+            def upgrade_notes:
+              (.body // "") | gsub("\r"; "")
+              | (capture("(?s)## Breaking Changes[^\n]*\n(?P<text>.*?)(?:\n## |\\z)") // {text: ""}).text
+              | gsub("(?s)<!--.*?-->"; "")
+              | gsub("^\\s+|\\s+$"; "");
+            def has_notes:
+              upgrade_notes | (length > 0 and (test("^(-\\s*)?(none|n/a)\\.?$"; "i") | not));
+            .[] | (.mergeCommit.oid // "none") + "\t"
+              + "- " + .title + " (#" + (.number | tostring) + ")"
+              + (if has_notes then " (has upgrade notes)" else "" end)
+        run: |
+          set -euo pipefail
+
+          last="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD)"
+          since="$(git log -1 --format=%cI "$last")"
+          day="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%d "$last")"
+
+          # The search only narrows the list to the day of the release. What
+          # is unreleased is decided by ancestry: GitHub can record a merge a
+          # second after its merge commit, so by the clock the pull request a
+          # release is tagged on would count as merged after it.
+          limit=300
+          gh pr list --state merged --base main --search "merged:>=$day" --limit "$limit" \
+            --json number,title,body,mergeCommit --jq "$LIST_FILTER" > candidates.tsv
+          fetched="$(grep -c '' candidates.tsv || true)"
+          : > prs.md
+          while IFS=$'\t' read -r commit line; do
+            if git merge-base --is-ancestor "$commit" "$last" 2>/dev/null; then
+              continue
+            fi
+            printf '%s\n' "$line" >> prs.md
+          done < candidates.tsv
+          count="$(grep -c '' prs.md || true)"
+          breaking="$(grep -c -E '^- [a-z]+(\([^)]*\))?!:' prs.md || true)"
+          features="$(grep -c -E '^- feat[(:]' prs.md || true)"
+          noted="$(grep -c ' (has upgrade notes)$' prs.md || true)"
+
+          open="$(gh issue list --state open --search 'in:title "Release check:"' --json number,title \
+            --jq '[.[] | select(.title | startswith("Release check:"))][0].number // empty')"
+
+          if [ "$count" -eq 0 ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "Nothing has merged since $last."
+            fi
+            exit 0
+          fi
+
+          IFS=. read -r major minor patch <<<"${last#v}"
+          if [ "$breaking" -gt 0 ]; then
+            next="v$((major + 1)).0.0"
+            reason="at least one title carries \`!\`"
+          elif [ "$features" -gt 0 ]; then
+            next="v$major.$((minor + 1)).0"
+            reason="there are \`feat\` pull requests and no title carries \`!\`"
+          else
+            next="v$major.$minor.$((patch + 1))"
+            reason="there are only fixes and maintenance"
+          fi
+
+          migrations="$(git diff --name-only --diff-filter=A "$last"..HEAD -- backend/alembic/versions | grep -c '' || true)"
+          config="$(git diff --name-only "$last"..HEAD -- 'docker-compose*.yml' '*.example.env' '.env.example' 'frontend/.env.example' 'frontend/example.env.development')"
+
+          noun="pull requests"
+          if [ "$count" -eq 1 ]; then
+            noun="pull request"
+          fi
+          amount="$count"
+          if [ "$fetched" -ge "$limit" ]; then
+            amount="at least $count"
+          fi
+          {
+            echo "The last release is **$last**, tagged on ${since%%T*}. Since then $amount $noun have merged to \`main\`."
+            echo
+            if [ "$fetched" -ge "$limit" ]; then
+              # A list cut short may be missing the one breaking change.
+              echo "The search stops at $limit pull requests and there may be more, so no version is suggested."
+            else
+              echo "**Going by the titles, the next version is $next**: $reason."
+            fi
+            if [ "$noted" -gt 0 ]; then
+              echo "A breaking change is only counted when its title says so. Read the $noted marked \"has upgrade notes\" below before settling on the number."
+            fi
+            echo
+            echo "### What an upgrade will involve"
+            echo
+            echo "- New database migrations: $migrations"
+            if [ -n "$config" ]; then
+              echo "- Compose and example environment files that changed:"
+              sed 's/^/  - `/; s/$/`/' <<<"$config"
+            else
+              echo "- Compose and example environment files that changed: none"
+            fi
+            echo
+            echo "### Merged pull requests"
+            echo
+            cat prs.md
+            echo
+            echo "To release, follow [Cut a Release]($GITHUB_SERVER_URL/$GH_REPO/blob/main/docs/how-to/release.md)."
+          } > body.md
+
+          title="Release check: $amount $noun since $last"
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file body.md
+            gh issue comment "$open" --body "Still unreleased on $(date -u +%F): $amount $noun since $last."
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi
