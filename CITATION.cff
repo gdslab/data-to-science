@@ -6,6 +6,8 @@ cff-version: 1.2.0
 message: "If you use D2S in your research, please cite the JOSS paper below."
 type: software
 title: "Data to Science (D2S)"
+version: "2.0.0"
+date-released: 2026-12-03
 abstract: "An open-source web platform for managing, visualizing, and sharing geospatial data, particularly uncrewed aerial system (UAS) data, with a Python client (d2spy) and a QGIS plugin (D2S Browser)."
 license: MIT
 repository-code: "https://github.com/gdslab/data-to-science"
