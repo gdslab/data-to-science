@@ -32,12 +32,13 @@ A pull request that needs a major bump carries `!` in its title (`feat(api)!: ..
 
 ## Where the version is written
 
-Two files, both edited in the release pull request:
+Four files, all edited in the release pull request:
 
 - `docker-compose.quickstart.yml`: the default in `${D2S_VERSION:-X.Y.Z}` on each `gdslab/d2s-*` image line. This is the one place the version has an effect: a checkout of the tag pulls exactly these images.
 - `CITATION.cff`: `version` and `date-released`.
+- `README.md` and `docs/tutorials/quickstart.md`: the tag in the `git clone --branch vX.Y.Z` command, so that new users start from the release.
 
-The `Images` workflow refuses a release tag unless both match it. The `version` fields in `backend/pyproject.toml` and `frontend/package.json` are placeholders that nothing reads. Leave them alone.
+The `Images` workflow refuses a release tag unless `docker-compose.quickstart.yml` and `version` in `CITATION.cff` match it. It does not check the clone commands. The `version` fields in `backend/pyproject.toml` and `frontend/package.json` are placeholders that nothing reads. Leave them alone.
 
 ## Steps
 
@@ -54,7 +55,7 @@ In the commands in this guide, `upstream` is your git remote for `gdslab/data-to
 
     Log in, upload a GeoTIFF, and check that raster and vector tiles draw.
 
-3. **Open the release pull request**, titled `chore: release vX.Y.Z`. Set the new default on the six image lines in `docker-compose.quickstart.yml`, and `version` and `date-released` in `CITATION.cff`.
+3. **Open the release pull request**, titled `chore: release vX.Y.Z`. Set the new default on the six image lines in `docker-compose.quickstart.yml`, `version` and `date-released` in `CITATION.cff`, and the tag in the clone command in `README.md` and `docs/tutorials/quickstart.md`.
 
     Just before merging it, check anything else that has merged since step 1 against the table. If one of those changes needs a bigger bump, correct the version in this pull request first. Check `date-released` too: it has to be the day the tag is pushed, and the workflow does not check it.
 

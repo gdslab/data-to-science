@@ -146,16 +146,21 @@ when the container starts. Check two things:
 **Quickstart deployments** run prebuilt images from the tracked
 `docker-compose.quickstart.yml`, so there is nothing to build and steps 2 to 4
 arrive with the files and images you pull. In step 1, set only `SECRET_KEY`.
-Then update the checkout, pull the images, and start the stack:
+If you set `D2S_VERSION`, for example to `edge`, remove it from both your shell
+and `.env` first: it overrides the images the release names. Then check out the
+release, pull the images, and start the stack:
 
 ```bash
-git pull
+git fetch --tags
+git checkout v2.0.0
 docker compose -f docker-compose.quickstart.yml pull
 python3 -m d2s_admin quickstart up
 ```
 
-`quickstart up` does not pull, so without the second command the old images
-keep running. Finish with step 6, adding `-f docker-compose.quickstart.yml` to
+The tag's `docker-compose.quickstart.yml` names the v2.0.0 images, while
+`git pull` would follow `main`, which can hold changes merged after the release.
+`quickstart up` does not pull, so without the `pull` command the old images keep
+running. Finish with step 6, adding `-f docker-compose.quickstart.yml` to
 the `docker compose` commands in that guide.
 
 The quickstart file sets its own tile signing key, and it is the same in every

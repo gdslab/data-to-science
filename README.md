@@ -85,10 +85,22 @@ D2S offers two paths for deployment:
 
 #### 📋 Prerequisites
 
+- [Git](https://git-scm.com/)
 - [Python 3](https://www.python.org/) (standard library only — no additional packages required)
 - [Docker Engine](https://docs.docker.com/engine/install/) and [Docker Compose](https://docs.docker.com/compose/install/)
 
-If you can successfully run `python3 --version`, `docker --version`, and `docker compose --version` from a terminal then you are ready to proceed.
+If you can successfully run `git --version`, `python3 --version`, `docker --version`, and `docker compose --version` from a terminal then you are ready to proceed.
+
+#### Get the code
+
+Clone the latest release:
+
+```
+git clone --branch v2.0.0 https://github.com/gdslab/data-to-science
+cd data-to-science
+```
+
+The release tag decides which prebuilt images the stack runs, so a clone of `main` may pair newer files with the previous release's images.
 
 #### Initialize and start
 
