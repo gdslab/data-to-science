@@ -146,7 +146,9 @@ when the container starts. Check two things:
 **Quickstart deployments** run prebuilt images from the tracked
 `docker-compose.quickstart.yml`, so there is nothing to build and steps 2 to 4
 arrive with the files and images you pull. In step 1, set only `SECRET_KEY`.
-Then check out the release, pull the images, and start the stack:
+If you set `D2S_VERSION`, for example to `edge`, remove it from both your shell
+and `.env` first: it overrides the images the release names. Then check out the
+release, pull the images, and start the stack:
 
 ```bash
 git fetch --tags
