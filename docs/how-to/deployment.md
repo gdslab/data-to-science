@@ -83,10 +83,10 @@ returns HTTP 403 `Invalid signature` on every raster tile.
 
 ### Upgrading from v1.1.0
 
-Everything merged since the `v1.1.0` tag will be released as v2.0.0. The steps
-below also apply if you already run current `main` or the
-`gdslab/d2s-*:latest` images. Skipping any of the first three leaves the backend
-unable to start or the map without raster tiles.
+v2.0.0 contains everything merged since the `v1.1.0` tag. The steps below also
+apply if you run a build of `main`, or the `gdslab/d2s-*:latest` images, from
+before v2.0.0. Skipping any of the first three leaves the backend unable to
+start or the map without raster tiles.
 
 #### Deployment steps
 
