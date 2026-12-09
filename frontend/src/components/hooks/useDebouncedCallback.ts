@@ -12,7 +12,9 @@ import {
  *
  * - `call` starts the wait again.
  * - `flush` makes a waiting call at once, and `cancel` drops it.
- * - A call still waiting when the component unmounts is made then.
+ * - A call still waiting when the component unmounts is dropped. The change
+ *   that unmounted the component may also have changed the state the callback
+ *   reads, and the callback from the last render has not seen it.
  *
  * The callback from the latest render is the one called, so it sees current
  * state, not the state when the wait began.
@@ -60,7 +62,7 @@ export function useDebouncedCallback<Args extends unknown[]>(
     [cancel, delay, flush]
   );
 
-  useEffect(() => flush, [flush]);
+  useEffect(() => cancel, [cancel]);
 
   return useMemo(() => ({ call, flush, cancel }), [call, flush, cancel]);
 }
