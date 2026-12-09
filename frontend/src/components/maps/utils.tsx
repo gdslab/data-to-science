@@ -361,6 +361,13 @@ const toSymbologyInputValue = (value: number): string =>
   Number.isFinite(value) ? String(value) : '';
 
 /**
+ * Milliseconds a symbology number input waits after the last keystroke before
+ * applying its value. Each applied value makes the map request a new set of
+ * tiles.
+ */
+const SYMBOLOGY_INPUT_DELAY_MS = 500;
+
+/**
  * Returns default min/max values for single band raster.
  * @param stacProps STAC metadata for raster band.
  * @param symbology Current symbology settings.
@@ -936,6 +943,7 @@ export {
   mapApiResponseToLayers,
   setLocalStorageProjects,
   setLocalStoragePublicProjects,
+  SYMBOLOGY_INPUT_DELAY_MS,
   TITILER_TILE_SIZE,
   toSymbologyInputValue,
 };
