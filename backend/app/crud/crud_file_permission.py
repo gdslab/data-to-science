@@ -1,10 +1,11 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app import crud
+from app.core.config import settings
 from app.crud.base import CRUDBase
 from app.models.data_product import DataProduct
 from app.models.file_permission import FilePermission
@@ -49,13 +50,8 @@ class CRUDFilePermission(
         )
         with db as session:
             file_permission = session.scalar(statement)
-            # update last accessed timestamp
             if file_permission:
-                crud.file_permission.update(
-                    db,
-                    db_obj=file_permission,
-                    obj_in=FilePermissionUpdate(last_accessed_at=datetime.now()),
-                )
+                self._record_access(db, file_permission)
             return file_permission
 
     def get_by_raw_data(self, db: Session, raw_data_id: UUID) -> FilePermission | None:
@@ -75,13 +71,8 @@ class CRUDFilePermission(
         )
         with db as session:
             file_permission = session.scalar(statement)
-            # update last accessed timestamp
             if file_permission:
-                crud.file_permission.update(
-                    db,
-                    db_obj=file_permission,
-                    obj_in=FilePermissionUpdate(last_accessed_at=datetime.now()),
-                )
+                self._record_access(db, file_permission)
             return file_permission
 
     def get_by_filename(self, db: Session, filename: str) -> FilePermission | None:
@@ -93,14 +84,22 @@ class CRUDFilePermission(
         )
         with db as session:
             file_permission = session.scalar(statement)
-            # update last accessed timestamp
             if file_permission:
-                crud.file_permission.update(
-                    db,
-                    db_obj=file_permission,
-                    obj_in=FilePermissionUpdate(last_accessed_at=datetime.now()),
-                )
+                self._record_access(db, file_permission)
             return file_permission
+
+    def _record_access(self, db: Session, file_permission: FilePermission) -> None:
+        """Update last_accessed_at unless it already falls within the activity
+        tracking window, so repeated reads of a file do not each write."""
+        now = datetime.now(timezone.utc)
+        window = timedelta(minutes=settings.ACTIVITY_TRACKING_THROTTLE_MINUTES)
+        last_accessed_at = file_permission.last_accessed_at
+        if last_accessed_at is None or now - last_accessed_at > window:
+            crud.file_permission.update(
+                db,
+                db_obj=file_permission,
+                obj_in=FilePermissionUpdate(last_accessed_at=now),
+            )
 
 
 file_permission = CRUDFilePermission(FilePermission)

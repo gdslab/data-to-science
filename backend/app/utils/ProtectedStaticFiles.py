@@ -7,7 +7,9 @@ from uuid import UUID
 
 import geopandas as gpd
 from fastapi import HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.types import Receive, Scope, Send
 
@@ -23,7 +25,6 @@ from app.db.session import SessionLocal
 from app.models.data_product import DataProduct
 from app.models.enums.api_key_scope import APIKeyScope
 from app.models.raw_data import RawData
-from app.utils.staticfiles import RangedStaticFiles
 
 logger = logging.getLogger(__name__)
 
@@ -255,7 +256,7 @@ def verify_api_key_raw_data_access(
     return False
 
 
-async def verify_static_file_access(request: Request) -> None:
+def verify_static_file_access(request: Request) -> None:
     """
     Verify if requested static file has restricted or unrestricted access. If
     restricted, verify client requesting a static file has access to the project
@@ -555,7 +556,7 @@ async def verify_static_file_access(request: Request) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
 
 
-class ProtectedStaticFiles(RangedStaticFiles):
+class ProtectedStaticFiles(StaticFiles):
     """Extend StatcFiles to include user access authorization."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -565,7 +566,8 @@ class ProtectedStaticFiles(RangedStaticFiles):
         assert scope["type"] == "http"
 
         request = Request(scope, receive)
-        await verify_static_file_access(request)
+        # The check makes blocking database calls
+        await run_in_threadpool(verify_static_file_access, request)
 
         # Check if this is a request for a vector parquet file
         parsed_path = parse_vector_parquet_path(request.url.path)

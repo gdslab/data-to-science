@@ -115,6 +115,22 @@ def test_record_api_key_use(db: Session) -> None:
     assert second_use.total_requests == 2
 
 
+def test_record_api_key_use_from_overlapping_requests(db: Session) -> None:
+    """Uses recorded by requests that loaded the key at the same time are all
+    counted, not overwritten by each request's own stale count."""
+    user = create_user(db)
+    api_key = crud.api_key.create_with_user(
+        db, user_id=user.id, scopes=ALL_API_KEY_SCOPES
+    )
+    # both requests load the key before either records its use
+    first_request_key = crud.api_key.get_by_api_key(db, api_key.api_key)
+    second_request_key = crud.api_key.get_by_api_key(db, api_key.api_key)
+    assert first_request_key and second_request_key
+    crud.api_key.record_use(db, first_request_key)
+    second_use = crud.api_key.record_use(db, second_request_key)
+    assert second_use.total_requests == 2
+
+
 def test_update_api_key_name_and_scopes_by_user(db: Session) -> None:
     user = create_user(db)
     api_key = crud.api_key.create_with_user(
