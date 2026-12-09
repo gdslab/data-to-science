@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import crud
+from app.core.config import settings
 from app.schemas.file_permission import FilePermissionUpdate
 from app.tests.utils.data_product import SampleDataProduct
 from app.tests.utils.raw_data import SampleRawData
@@ -88,6 +91,50 @@ def test_delete_file_permission(db: Session) -> None:
     assert file_permission2.file_id == file_permission.file_id
 
 
+def test_read_within_window_keeps_last_accessed_at(db: Session) -> None:
+    """Reads within the activity tracking window do not rewrite last_accessed_at."""
+    data_product = SampleDataProduct(db).obj
+    first_read = crud.file_permission.get_by_data_product(db, file_id=data_product.id)
+    second_read = crud.file_permission.get_by_data_product(db, file_id=data_product.id)
+    assert second_read.last_accessed_at == first_read.last_accessed_at
+
+
+def test_read_after_window_updates_last_accessed_at(db: Session) -> None:
+    """A read after the activity tracking window records the time of the read."""
+    data_product = SampleDataProduct(db).obj
+    file_permission = crud.file_permission.get_by_data_product(
+        db, file_id=data_product.id
+    )
+    stale = datetime.now(timezone.utc) - timedelta(
+        minutes=settings.ACTIVITY_TRACKING_THROTTLE_MINUTES + 1
+    )
+    crud.file_permission.update(
+        db, db_obj=file_permission, obj_in=FilePermissionUpdate(last_accessed_at=stale)
+    )
+
+    before_read = datetime.now(timezone.utc)
+    file_permission = crud.file_permission.get_by_data_product(
+        db, file_id=data_product.id
+    )
+    assert file_permission.last_accessed_at >= before_read
+
+
+def test_read_without_last_accessed_at_records_it(db: Session) -> None:
+    """A read of a file permission with no access time records one."""
+    data_product = SampleDataProduct(db).obj
+    file_permission = crud.file_permission.get_by_data_product(
+        db, file_id=data_product.id
+    )
+    crud.file_permission.update(
+        db, db_obj=file_permission, obj_in=FilePermissionUpdate(last_accessed_at=None)
+    )
+
+    file_permission = crud.file_permission.get_by_data_product(
+        db, file_id=data_product.id
+    )
+    assert file_permission.last_accessed_at is not None
+
+
 # Tests for RawData FilePermission functionality
 
 
@@ -139,6 +186,14 @@ def test_update_raw_data_file_permission(db: Session) -> None:
     assert file_permission.id == file_permission_update.id
     assert file_permission_update.is_public is True
     assert file_permission_update.raw_data_id == raw_data.id
+
+
+def test_raw_data_read_within_window_keeps_last_accessed_at(db: Session) -> None:
+    """Raw data reads within the tracking window do not rewrite last_accessed_at."""
+    raw_data = SampleRawData(db).obj
+    first_read = crud.file_permission.get_by_raw_data(db, raw_data_id=raw_data.id)
+    second_read = crud.file_permission.get_by_raw_data(db, raw_data_id=raw_data.id)
+    assert second_read.last_accessed_at == first_read.last_accessed_at
 
 
 def test_update_project_visibility_updates_raw_data_permissions(db: Session) -> None:
