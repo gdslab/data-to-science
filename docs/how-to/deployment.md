@@ -28,6 +28,63 @@ image builds on `gdslab/d2s-geo-base:latest`, whose tag is mutable, so without
 - Set `TILE_SIGNING_SECRET_KEY` to a secure random string.
 - Adjust `UVICORN_WORKERS` and `LIMIT_MAX_REQUESTS` for your expected load.
 
+## Serve over HTTP/2 with compression
+
+The nginx on the host that terminates TLS decides the protocol browsers use and
+whether most responses are compressed. The app stack behind it needs no change
+for either.
+
+**HTTP/2.** Over HTTP/1.1 a browser opens at most six connections to the site,
+so the tiles of a map view queue behind one another and behind API calls and
+thumbnails. HTTP/2 carries all of them over one connection. It needs nginx
+built with the HTTP/2 module, which `nginx -V` lists as
+`--with-http_v2_module`. The nginx.org packages include it; a build from source
+leaves it out unless configured with that option. On nginx 1.25.1 or later,
+turn it on in the server block that listens on port 443:
+
+```nginx
+server {
+    listen 443 ssl;
+    http2 on;
+    # ...certificates, server_name, and the proxy_pass to the app stack...
+}
+```
+
+Older nginx takes `http2` as a parameter of `listen` instead
+(`listen 443 ssl http2;`), a form newer releases deprecate. To check the
+result, run the following; it prints `2`. With `--http2`, a curl that cannot
+speak HTTP/2 itself stops with an error instead of printing `1.1`.
+
+```bash
+curl -sS --http2 -o /dev/null -w '%{http_version}\n' https://d2s.example.org/
+```
+
+**Compression.** API responses and vector tiles leave the app stack
+uncompressed. Neither the backend nor the `proxy` container compresses, and
+Varnish removes `Accept-Encoding` before its cache, so it decompresses vector
+tiles on delivery. A data product record from the API, for example, shrinks
+from 2.5 KB to 0.9 KB with gzip. Add this to the same server block, or to the
+`http` block:
+
+```nginx
+gzip            on;
+gzip_vary       on;
+gzip_proxied    any;
+gzip_comp_level 5;
+gzip_types      application/json application/geo+json
+                application/vnd.mapbox-vector-tile
+                application/javascript text/css image/svg+xml;
+```
+
+- nginx leaves a response that is already compressed alone, so listing the
+  app's JavaScript and CSS is safe whether or not the `frontend` container
+  compresses them itself.
+- `gzip_proxied any` keeps compression on for clients behind a proxy that adds
+  a `Via` header. nginx's default turns it off for them.
+- Keep GeoTIFFs, point clouds, and images out of `gzip_types`. They are
+  compressed already, and nginx does not answer Range requests for a response
+  it compresses, which the point cloud viewers and resumed downloads rely on.
+
 ## Sizing TiTiler
 
 TiTiler reads COGs straight from the shared `user-data` volume, so the HTTP
