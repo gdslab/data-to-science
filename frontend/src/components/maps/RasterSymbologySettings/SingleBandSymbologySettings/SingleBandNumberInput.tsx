@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 
+import { useDebouncedCallback } from '../../../hooks';
 import { DataProduct } from '../../../pages/workspace/projects/Project';
 import {
   SingleBandSymbology,
   useRasterSymbologyContext,
 } from '../../RasterSymbologyContext';
-import { toSymbologyInputValue } from '../../utils';
+import { SYMBOLOGY_INPUT_DELAY_MS, toSymbologyInputValue } from '../../utils';
 
 export default function SingleBandNumberInput({
   name,
@@ -27,13 +28,23 @@ export default function SingleBandNumberInput({
     toSymbologyInputValue(value)
   );
 
+  const applyValue = useDebouncedCallback((parsed: number) => {
+    dispatch({
+      type: 'SET_SYMBOLOGY',
+      rasterId: dataProduct.id,
+      payload: { ...symbology, [name]: parsed },
+    });
+  }, SYMBOLOGY_INPUT_DELAY_MS);
+
   // Sync when the symbology changes outside this input (mode switch, saved
-  // style loaded) without disturbing partial input such as "-" or "5."
+  // style loaded) without disturbing partial input such as "-" or "5.". The
+  // new value also replaces one still waiting to be applied.
   useEffect(() => {
+    applyValue.cancel();
     setInputValue((prev) =>
       parseFloat(prev) === value ? prev : toSymbologyInputValue(value)
     );
-  }, [value]);
+  }, [value, applyValue]);
 
   const step: number = isMeanStdDev
     ? 0.1
@@ -45,13 +56,14 @@ export default function SingleBandNumberInput({
     setInputValue(event.target.value);
 
     const parsed = parseFloat(event.target.value);
-    if (Number.isNaN(parsed)) return;
+    // With nothing new to apply, drop a waiting value: applied later, it
+    // would overwrite what the user has typed since
+    if (Number.isNaN(parsed) || parsed === value) {
+      applyValue.cancel();
+      return;
+    }
 
-    dispatch({
-      type: 'SET_SYMBOLOGY',
-      rasterId: dataProduct.id,
-      payload: { ...symbology, [name]: parsed },
-    });
+    applyValue.call(parsed);
   };
 
   const labelName = ['min', 'userMin'].includes(name)
@@ -75,6 +87,7 @@ export default function SingleBandNumberInput({
         step={step}
         value={inputValue}
         onChange={handleInputChange}
+        onBlur={applyValue.flush}
         disabled={disabled}
       />
     </div>

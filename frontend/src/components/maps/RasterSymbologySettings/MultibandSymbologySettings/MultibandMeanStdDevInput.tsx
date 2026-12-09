@@ -1,8 +1,12 @@
+import { useEffect, useState } from 'react';
+
+import { useDebouncedCallback } from '../../../hooks';
 import { DataProduct } from '../../../pages/workspace/projects/Project';
 import {
   MultibandSymbology,
   useRasterSymbologyContext,
 } from '../../RasterSymbologyContext';
+import { SYMBOLOGY_INPUT_DELAY_MS, toSymbologyInputValue } from '../../utils';
 
 export default function MultibandMeanStdDevInput({
   dataProduct,
@@ -12,20 +16,43 @@ export default function MultibandMeanStdDevInput({
   const { state, dispatch } = useRasterSymbologyContext();
   const symbology = state[dataProduct.id].symbology as MultibandSymbology;
 
-  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const value = parseFloat(event.target.value);
+  const value = symbology.meanStdDev;
 
-    if (isNaN(value)) return;
+  // The field keeps its own text while a typed value waits to be applied
+  const [inputValue, setInputValue] = useState(() =>
+    toSymbologyInputValue(value)
+  );
 
-    const updatedSymbology = {
-      ...symbology,
-      meanStdDev: value,
-    };
+  const applyValue = useDebouncedCallback((parsed: number) => {
     dispatch({
       type: 'SET_SYMBOLOGY',
       rasterId: dataProduct.id,
-      payload: updatedSymbology,
+      payload: { ...symbology, meanStdDev: parsed },
     });
+  }, SYMBOLOGY_INPUT_DELAY_MS);
+
+  // Sync when the symbology changes outside this input (saved style loaded)
+  // without disturbing partial input such as "1.". The new value also
+  // replaces one still waiting to be applied.
+  useEffect(() => {
+    applyValue.cancel();
+    setInputValue((prev) =>
+      parseFloat(prev) === value ? prev : toSymbologyInputValue(value)
+    );
+  }, [value, applyValue]);
+
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setInputValue(event.target.value);
+
+    const parsed = parseFloat(event.target.value);
+    // With nothing new to apply, drop a waiting value: applied later, it
+    // would overwrite what the user has typed since
+    if (Number.isNaN(parsed) || parsed === value) {
+      applyValue.cancel();
+      return;
+    }
+
+    applyValue.call(parsed);
   };
 
   if (symbology.mode !== 'meanStdDev') return;
@@ -43,9 +70,10 @@ export default function MultibandMeanStdDevInput({
         min={0}
         max={100}
         step={0.1}
-        value={symbology.meanStdDev}
+        value={inputValue}
         disabled={symbology.mode !== 'meanStdDev'}
         onChange={handleInputChange}
+        onBlur={applyValue.flush}
       />
     </div>
   );
