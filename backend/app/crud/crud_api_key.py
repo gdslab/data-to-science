@@ -79,12 +79,24 @@ class CRUDAPIKey(CRUDBase[APIKey, APIKeyCreate, APIKeyUpdate]):
             return session.scalar(statement)
 
     def record_use(self, db: Session, api_key_obj: APIKey) -> APIKey:
-        # bump usage stats each time a request is authorized with the key
-        api_key_in = APIKeyUpdate(
-            last_used_at=datetime.now(timezone.utc),
-            total_requests=api_key_obj.total_requests + 1,
+        # bump usage stats each time a request is authorized with the key. The
+        # database adds to its stored count: requests with the same key can
+        # overlap, and each would otherwise write its own stale count plus one.
+        statement = (
+            update(APIKey)
+            .where(APIKey.id == api_key_obj.id)
+            .values(
+                last_used_at=datetime.now(timezone.utc),
+                total_requests=APIKey.total_requests + 1,
+            )
+            .execution_options(synchronize_session=False)
         )
-        return self.update(db, db_obj=api_key_obj, obj_in=api_key_in)
+        with db as session:
+            session.add(api_key_obj)
+            session.execute(statement)
+            session.commit()
+            session.refresh(api_key_obj)
+        return api_key_obj
 
     def update_by_user(
         self,
