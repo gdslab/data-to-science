@@ -4,7 +4,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import crud
@@ -184,3 +184,26 @@ def test_private_data_product_is_served_to_project_owner(
     )
 
     assert response.status_code == 200
+
+
+def test_access_check_runs_outside_event_loop(
+    db: Session, static_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The access check runs in a worker thread, not on the event loop."""
+    sample = SampleDataProduct(db)
+    ran_on_event_loop: list[bool] = []
+
+    def check(request: Request) -> None:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            ran_on_event_loop.append(False)
+        else:
+            ran_on_event_loop.append(True)
+
+    monkeypatch.setattr(protected_static_files, "verify_static_file_access", check)
+
+    response = fetch(static_app, url_path(sample))
+
+    assert response.status_code == 200
+    assert ran_on_event_loop == [False]
