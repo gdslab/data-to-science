@@ -8,6 +8,7 @@ from uuid import UUID
 import geopandas as gpd
 from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.types import Receive, Scope, Send
 
@@ -23,7 +24,6 @@ from app.db.session import SessionLocal
 from app.models.data_product import DataProduct
 from app.models.enums.api_key_scope import APIKeyScope
 from app.models.raw_data import RawData
-from app.utils.staticfiles import RangedStaticFiles
 
 logger = logging.getLogger(__name__)
 
@@ -555,7 +555,7 @@ async def verify_static_file_access(request: Request) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
 
 
-class ProtectedStaticFiles(RangedStaticFiles):
+class ProtectedStaticFiles(StaticFiles):
     """Extend StatcFiles to include user access authorization."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
