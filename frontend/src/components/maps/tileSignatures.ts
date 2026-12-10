@@ -19,9 +19,10 @@ export type TileSignatureTarget = {
 };
 
 type StoredSignature = TileSignature & {
-  // Local time the signature was stored. Ages are measured from it, so the
-  // client clock's offset from the server's never matters.
-  storedAt: number;
+  // Local time the signature's age is measured from. A renewal counts from
+  // its arrival, so the client clock's offset from the server's cannot make
+  // it look older and cause repeated renewals.
+  issuedAt: number;
 };
 
 type TileSignaturesResponse = {
@@ -32,8 +33,10 @@ type TileSignaturesResponse = {
 /** URL scheme of tile templates that are signed just before each request. */
 export const SIGNED_TILE_PROTOCOL = 'd2s-signed';
 
-// Renew at half the ten-minute lifetime, leaving time for the renewal itself
-const RENEW_AFTER_MS = 5 * 60 * 1000;
+// Default expiration of sign_map_tile_payload in the backend
+const SIGNATURE_LIFETIME_MS = 10 * 60 * 1000;
+// Renew at half the lifetime, leaving time for the renewal itself
+const RENEW_AFTER_MS = SIGNATURE_LIFETIME_MS / 2;
 // Pause after the server refuses or fails a renewal, so a layer the user can
 // no longer read does not send a renewal for every tile
 const RENEWAL_PAUSE_MS = 60 * 1000;
@@ -54,9 +57,23 @@ function pauseRenewals(target: TileSignatureTarget): void {
   renewalPausedUntil.set(keyOf(target), Date.now() + RENEWAL_PAUSE_MS);
 }
 
+function storeSignature(
+  target: TileSignatureTarget,
+  signature: TileSignature,
+  issuedAt: number
+): void {
+  const key = keyOf(target);
+  const stored = signatures.get(key);
+  if (stored && stored.expires >= signature.expires) return;
+  signatures.set(key, { ...signature, issuedAt });
+  renewalPausedUntil.delete(key);
+}
+
 /**
  * Stores a signature that arrived with an API response, unless a newer one
- * for the same data product or vector layer is already stored.
+ * for the same data product or vector layer is already stored. The response
+ * may have loaded long before, so the signature's age counts from when the
+ * server issued it, if the server's clock puts that before now.
  * @param target Data product or vector layer the signature is for.
  * @param signature Signature from the API.
  */
@@ -64,11 +81,11 @@ export function rememberTileSignature(
   target: TileSignatureTarget,
   signature: TileSignature
 ): void {
-  const key = keyOf(target);
-  const stored = signatures.get(key);
-  if (stored && stored.expires >= signature.expires) return;
-  signatures.set(key, { ...signature, storedAt: Date.now() });
-  renewalPausedUntil.delete(key);
+  storeSignature(
+    target,
+    signature,
+    Math.min(Date.now(), signature.expires * 1000 - SIGNATURE_LIFETIME_MS)
+  );
 }
 
 async function requestSignatures(
@@ -88,7 +105,7 @@ async function requestSignatures(
           ? data.data_products[target.id]
           : data.vector_layers[target.id];
       if (signature) {
-        rememberTileSignature(target, signature);
+        storeSignature(target, signature, Date.now());
       } else {
         pauseRenewals(target);
       }
@@ -139,7 +156,7 @@ export async function getTileSignature(
   target: TileSignatureTarget
 ): Promise<TileSignature | null> {
   const stored = signatures.get(keyOf(target));
-  if (stored && Date.now() - stored.storedAt < RENEW_AFTER_MS) return stored;
+  if (stored && Date.now() - stored.issuedAt < RENEW_AFTER_MS) return stored;
   await renew(target);
   return signatures.get(keyOf(target)) ?? null;
 }
