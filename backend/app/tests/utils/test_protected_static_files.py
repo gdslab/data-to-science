@@ -193,7 +193,7 @@ def test_access_check_runs_outside_event_loop(
     sample = SampleDataProduct(db)
     ran_on_event_loop: list[bool] = []
 
-    def check(request: Request) -> None:
+    def check(request: Request, path: str) -> None:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
