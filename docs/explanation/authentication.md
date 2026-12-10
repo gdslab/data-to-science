@@ -76,6 +76,8 @@ Map tile requests do not use JWT or API key authentication. Instead, the backend
 
 This approach allows tiles to be cached and served efficiently without requiring authentication on every tile request.
 
+Signatures last ten minutes. The web map renews them through `GET /api/v1/public/tile_signatures`, which applies the same rules as the endpoints that issue them: a public data product is signed for anyone, and a private data product or a vector layer only for members of its project.
+
 ## Further reading
 
 - [Roles and Permissions](../reference/roles-permissions.md) — Complete permission matrix for all resources

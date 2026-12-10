@@ -48,6 +48,8 @@ Rendering parameters such as `bidx`, `rescale`, `colormap_name`, and `tilesize` 
 
 Signatures are stripped from the cache key, so users viewing the same data product with the same rendering parameters share one cached tile.
 
+Signatures expire ten minutes after they are issued. The API returns them with data products (`signature`) and vector layers (`signed_url`). The web map keeps them current itself: its tile URL templates carry no signature, and a custom MapLibre protocol adds the newest one to each tile request. It renews a signature through `GET /api/v1/public/tile_signatures` once the signature is five minutes old, or when Varnish refuses a request with 403. A map left open keeps loading tiles, and a renewal does not reload the tiles already on screen.
+
 ## Why this architecture?
 
 - **Cloud-native formats** (COG, COPC) eliminate the need to pre-generate tile pyramids, reducing storage and processing overhead.
