@@ -143,6 +143,9 @@ server {
         proxy_set_header Host $host;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
+        # Pass file bytes on as the client reads them. By default nginx spools
+        # up to 1 GB of each slow download into /tmp, a tmpfs, so into memory.
+        proxy_max_temp_file_size 0;
 
         proxy_pass http://backend;
     }
@@ -152,6 +155,7 @@ server {
         proxy_set_header Host $host;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
+        proxy_max_temp_file_size 0;
 
         proxy_pass http://backend;
 
