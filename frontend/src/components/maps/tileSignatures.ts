@@ -168,7 +168,7 @@ export async function getTileSignature(
  * @param refused Signature that was refused.
  * @returns A newer signature, or null when none could be obtained.
  */
-async function getSignatureNewerThan(
+export async function getTileSignatureNewerThan(
   target: TileSignatureTarget,
   refused: TileSignature
 ): Promise<TileSignature | null> {
@@ -270,7 +270,7 @@ const loadSignedTile: AddProtocolAction = async (
   );
 
   if (response.status === 403) {
-    const renewed = await getSignatureNewerThan(target, signature);
+    const renewed = await getTileSignatureNewerThan(target, signature);
     if (renewed) {
       response = await fetchSigned(
         url,
