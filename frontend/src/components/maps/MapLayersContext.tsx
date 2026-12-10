@@ -8,7 +8,7 @@ export type MapLayerProps = {
   fill?: string;
   opacity: number;
   type: string;
-  signedUrl: string;
+  tileUrl: string;
 };
 
 type MapLayerState = {

@@ -8,6 +8,7 @@ import {
   SingleBandSymbology,
 } from './RasterSymbologyContext';
 
+import { getTileSignature } from './tileSignatures';
 import { getTitilerQueryParams } from './utils';
 
 type FeaturePreviewImageProps = {
@@ -41,15 +42,23 @@ export default function FeaturePreviewImage({
     setError(false);
     setImageUrl(null);
 
-    axios
-      .post(url, feature, { responseType: 'blob', signal: controller.signal })
+    getTileSignature({ kind: 'dataProduct', id: dataProduct.id })
+      .then((signature) => {
+        if (!signature) throw new Error('No tile signature for data product');
+        return axios.post(
+          `${url}&expires=${signature.expires}&secure=${signature.secure}`,
+          feature,
+          { responseType: 'blob', signal: controller.signal }
+        );
+      })
       .then((response) => {
         blobUrl = URL.createObjectURL(response.data);
         setImageUrl(blobUrl);
         setLoading(false);
       })
       .catch((err) => {
-        if (axios.isCancel(err)) return;
+        // A cleaned-up effect may fail after a newer one started
+        if (controller.signal.aborted || axios.isCancel(err)) return;
         console.error(err);
         setError(true);
         setLoading(false);
@@ -61,7 +70,7 @@ export default function FeaturePreviewImage({
         URL.revokeObjectURL(blobUrl);
       }
     };
-  }, [url, feature]);
+  }, [dataProduct.id, url, feature]);
 
   // Children are absolutely positioned so the image never drives the panel height
   return (

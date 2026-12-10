@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { Layer, Source, useMap } from 'react-map-gl/maplibre';
 
 import { DataProduct } from '../pages/workspace/projects/Project';
@@ -19,6 +19,7 @@ import {
 } from './utils';
 import { useMapLayerContext } from './MapLayersContext';
 import { useMapContext } from './MapContext';
+import { getSignedTileTemplate, rememberTileSignature } from './tileSignatures';
 
 function constructRasterTileUrl(
   dataProduct: DataProduct,
@@ -35,17 +36,14 @@ function constructRasterTileUrl(
 
   // parts of path for fetching tiles
   const resourcePath = `/cog/tiles/${tms}/{z}/{x}/{y}`;
-  const basePath = window.location.origin;
   const queryParams = getTitilerQueryParams(
     cogUrl,
     dataProduct,
     symbologySettings
   );
   queryParams.append('tilesize', getTitilerTileSize(tileScale).toString());
-  // add query params to base url
-  const url = `${basePath}${resourcePath}?${queryParams.toString()}`;
 
-  return url;
+  return getSignedTileTemplate(`${resourcePath}?${queryParams.toString()}`);
 }
 
 function constructPublicRasterTileUrl(
@@ -101,6 +99,16 @@ export default function ProjectRasterTiles({
   const { state } = useRasterSymbologyContext();
 
   const { isLoaded, symbology } = state[dataProduct.id] || {};
+
+  // Runs before MapLibre requests the first tiles of a new source
+  useLayoutEffect(() => {
+    if (dataProduct.signature) {
+      rememberTileSignature(
+        { kind: 'dataProduct', id: dataProduct.id },
+        dataProduct.signature
+      );
+    }
+  }, [dataProduct.id, dataProduct.signature]);
 
   const tiles = useMemo(
     () => [

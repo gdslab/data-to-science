@@ -20,6 +20,7 @@ import {
   SingleBandSymbology,
   MultibandSymbology,
 } from './RasterSymbologyContext';
+import { getVectorTileTemplate } from './tileSignatures';
 
 import api from '../../api';
 
@@ -209,7 +210,7 @@ const mapApiResponseToLayers = (layers: MapLayer[]) =>
       color: isPolygon ? '#FFFFFF' : '#ffde21',
       fill: isPolygon ? '#ffde21' : undefined,
       opacity: 100,
-      signedUrl: layer.signed_url,
+      tileUrl: getVectorTileTemplate(layer.layer_id, layer.signed_url),
     };
   });
 
@@ -543,7 +544,8 @@ function getTitilerTileSize(tileScale: number): number {
 }
 
 /**
- * Returns query parameters for titiler /cog endpoint.
+ * Returns query parameters for titiler /cog endpoint, without the signature:
+ * tile requests are signed when they are sent (see tileSignatures.ts).
  * @param dataProduct Active data product.
  * @param symbology Symbology for active data product.
  * @param queryParams Current query parameters.
@@ -579,13 +581,7 @@ function getTitilerQueryParams(
     });
   }
 
-  // add data product id and add signature
   queryParams.append('dataProductId', dataProduct.id);
-  queryParams.append(
-    'expires',
-    (dataProduct.signature?.expires || 0).toString()
-  );
-  queryParams.append('secure', dataProduct.signature?.secure || '');
 
   return queryParams;
 }
