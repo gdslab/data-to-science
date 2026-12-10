@@ -166,6 +166,9 @@ server {
 
     location /static {
         proxy_set_header Host $host;
+        # Pass file bytes on as the client reads them. By default nginx spools
+        # up to 1 GB of each slow download into /tmp, a tmpfs, so into memory.
+        proxy_max_temp_file_size 0;
 
         proxy_pass http://backend;
     }
@@ -173,6 +176,7 @@ server {
     # Force download for GeoTIFF and point cloud files
     location ~* ^/static/.*\.(tif|tiff|copc\.laz)$ {
         proxy_set_header Host $host;
+        proxy_max_temp_file_size 0;
         proxy_pass http://backend;
 
         proxy_hide_header Content-Disposition;
