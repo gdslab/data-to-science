@@ -315,7 +315,7 @@ Some endpoints support authentication via API key in addition to JWT tokens. Eac
 | List vector layers | GET | `read` |
 | Download vector layer | GET | `read` |
 | Static files (data products, raw data, project files) | GET | `read` |
-| Public map tiles, bounds, and point values | GET | `read` |
+| Public map tiles, tile signatures, bounds, and point values | GET | `read` |
 | Share Potree viewer | GET | `read` |
 | Record data product view | POST | `create` |
 | Create iForester record | POST | `create` (explicit; issue the iForester mobile app key with only this scope) |

@@ -59,7 +59,7 @@ export default function ProjectVectorTile() {
           key={layer.id}
           id={layer.id}
           type="vector"
-          tiles={[layer.signedUrl]}
+          tiles={[layer.tileUrl]}
           minzoom={12}
           maxzoom={24}
         >

@@ -8,6 +8,12 @@ import {
   SingleBandSymbology,
 } from './RasterSymbologyContext';
 
+import {
+  getTileSignature,
+  getTileSignatureNewerThan,
+  TileSignature,
+  TileSignatureTarget,
+} from './tileSignatures';
 import { getTitilerQueryParams } from './utils';
 
 type FeaturePreviewImageProps = {
@@ -41,15 +47,40 @@ export default function FeaturePreviewImage({
     setError(false);
     setImageUrl(null);
 
-    axios
-      .post(url, feature, { responseType: 'blob', signal: controller.signal })
+    const target: TileSignatureTarget = {
+      kind: 'dataProduct',
+      id: dataProduct.id,
+    };
+    const postFeature = (signature: TileSignature) =>
+      axios.post(
+        `${url}&expires=${signature.expires}&secure=${signature.secure}`,
+        feature,
+        { responseType: 'blob', signal: controller.signal }
+      );
+    const loadPreview = async () => {
+      const signature = await getTileSignature(target);
+      if (!signature) throw new Error('No tile signature for data product');
+      try {
+        return await postFeature(signature);
+      } catch (err) {
+        // Varnish refused the signature: renew it and try once more, as the
+        // map does for tiles
+        if (!axios.isAxiosError(err) || err.response?.status !== 403) throw err;
+        const renewed = await getTileSignatureNewerThan(target, signature);
+        if (!renewed) throw err;
+        return postFeature(renewed);
+      }
+    };
+
+    loadPreview()
       .then((response) => {
         blobUrl = URL.createObjectURL(response.data);
         setImageUrl(blobUrl);
         setLoading(false);
       })
       .catch((err) => {
-        if (axios.isCancel(err)) return;
+        // A cleaned-up effect may fail after a newer one started
+        if (controller.signal.aborted || axios.isCancel(err)) return;
         console.error(err);
         setError(true);
         setLoading(false);
@@ -61,7 +92,7 @@ export default function FeaturePreviewImage({
         URL.revokeObjectURL(blobUrl);
       }
     };
-  }, [url, feature]);
+  }, [dataProduct.id, url, feature]);
 
   // Children are absolutely positioned so the image never drives the panel height
   return (

@@ -24,7 +24,10 @@ from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
 from app.api import deps
-from app.api.utils import get_signature_for_data_product
+from app.api.utils import (
+    get_signature_for_data_product,
+    get_signature_for_vector_layer,
+)
 from app.core.config import settings
 from app.core.limiter import limiter
 from app.models.constants import NON_RASTER_TYPES
@@ -36,6 +39,8 @@ TITILER_TMS = "WebMercatorQuad"
 # Tile size of the WebMercatorQuad tile matrix. TiTiler 2.x takes the requested
 # pixel dimensions as a "tilesize" query parameter.
 TILE_MATRIX_TILE_SIZE = 256
+# Each data product ID runs the full public-access query
+MAX_TILE_SIGNATURE_IDS = 20
 
 
 @router.get("", response_model=schemas.DataProduct)
@@ -187,6 +192,84 @@ async def get_map_tiles_for_data_product(
         raise HTTPException(
             status_code=response.status_code, detail=f"Error: {response.text}"
         )
+
+
+@router.get("/tile_signatures", response_model=schemas.TileSignatures)
+@limiter.limit("60/minute")
+def read_tile_signatures(
+    request: Request,
+    response: Response,
+    data_product_id: Annotated[List[UUID4], Query()] = [],
+    layer_id: Annotated[List[str], Query()] = [],
+    current_user: Optional[models.User] = Depends(deps.get_optional_current_user),
+    db: Session = Depends(deps.get_db),
+) -> Any:
+    """Return new tile signatures for data products and vector layers.
+
+    Tile signatures expire after ten minutes. Map clients call this to renew
+    them, so tiles keep loading on a map that stays open. A data product is
+    signed when it is public or the caller is a member of its project, the
+    rule GET /public uses; a vector layer only when the caller is a member of
+    its project. IDs the caller may not read are left out of the response.
+    Without a valid session, any such ID makes the response 401 instead, so a
+    client whose access token has expired refreshes it and asks again. Takes
+    at most 20 IDs in total.
+    """
+    if len(data_product_id) + len(layer_id) > MAX_TILE_SIGNATURE_IDS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Request at most {MAX_TILE_SIGNATURE_IDS} IDs",
+        )
+
+    if os.environ.get("RUNNING_TESTS") == "1":
+        upload_dir = settings.TEST_STATIC_DIR
+    else:
+        upload_dir = settings.STATIC_DIR
+
+    user_id = current_user.id if current_user else None
+    data_product_signatures: dict[UUID, dict[str, Any]] = {}
+    vector_layer_signatures: dict[str, dict[str, Any]] = {}
+    refused = False
+
+    for requested_data_product_id in dict.fromkeys(data_product_id):
+        data_product = crud.data_product.get_public_data_product_by_id(
+            db,
+            file_id=requested_data_product_id,
+            upload_dir=upload_dir,
+            user_id=user_id,
+        )
+        if data_product:
+            secure, expires = get_signature_for_data_product(
+                data_product.id, data_product.filepath
+            )
+            data_product_signatures[data_product.id] = {
+                "secure": secure,
+                "expires": expires,
+            }
+        else:
+            refused = True
+
+    for requested_layer_id in dict.fromkeys(layer_id):
+        if user_id and crud.vector_layer.verify_user_access_to_vector_layer_by_id(
+            db, layer_id=requested_layer_id, user_id=user_id
+        ):
+            secure, expires = get_signature_for_vector_layer(requested_layer_id)
+            vector_layer_signatures[requested_layer_id] = {
+                "secure": secure,
+                "expires": expires,
+            }
+        else:
+            refused = True
+
+    if refused and not current_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Must sign in to access"
+        )
+
+    response.headers["Cache-Control"] = "no-store"
+    return schemas.TileSignatures(
+        data_products=data_product_signatures, vector_layers=vector_layer_signatures
+    )
 
 
 @router.get("/bounds", response_model=schemas.data_product.DataProductBoundingBox)
