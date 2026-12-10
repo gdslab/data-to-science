@@ -9,6 +9,7 @@ from app import crud
 from app.api.utils import (
     create_vector_layer_preview,
     get_signature_for_data_product,
+    get_signature_for_vector_layer,
     get_static_dir,
     get_tile_url_with_signed_payload,
     save_vector_layer_flatgeobuf,
@@ -470,6 +471,19 @@ def test_get_signature_for_data_product_differs_by_filepath() -> None:
     second, _ = get_signature_for_data_product(data_product_id, "/static/b.tif")
 
     assert first != second
+
+
+def test_get_signature_for_vector_layer_matches_signed_url() -> None:
+    """The vector layer signature covers the filter and limit in the tile URL."""
+    layer_id = "57WI-EOF_P4"
+    tile_url = urlsplit(get_tile_url_with_signed_payload(layer_id))
+    values = dict(pair.split("=", 1) for pair in tile_url.query.split("&"))
+
+    signature, expires = get_signature_for_vector_layer(layer_id)
+
+    assert signature == expected_tile_signature(
+        expires, values["filter"] + values["limit"]
+    )
 
 
 def test_get_tile_url_with_signed_payload_matches_varnish_checks() -> None:

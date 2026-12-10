@@ -106,6 +106,7 @@ from .tag import Tag, TagCreate, TagUpdate
 from .team import Team, TeamCreate, TeamUpdate
 from .team_extension import TeamExtension, TeamExtensionCreate, TeamExtensionUpdate
 from .team_member import TeamMember, TeamMemberCreate, TeamMemberUpdate
+from .tile_signature import TileSignatures
 from .token import Token, TokenPayload
 from .tusd import TUSDHook
 from .upload import Upload, UploadCreate, UploadUpdate

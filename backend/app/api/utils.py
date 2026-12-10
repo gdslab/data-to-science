@@ -482,24 +482,12 @@ def get_tile_url_with_signed_payload(layer_id: str) -> str:
     Returns:
         str: Tile URL with signed payload.
     """
-    # Include `filter` and `limit` query params in the payload
-    filter_param = f"layer_id='{layer_id}'"
-    limit_param = -1
-
-    # Encode query params before signing payload
-    encoded_filter = quote_plus(filter_param)
-    encoded_limit = quote_plus(str(limit_param))
-
-    # Create payload string
-    payload_str = encoded_filter + encoded_limit
-
-    # Sign payload (expiration defaults to 10 minutes)
-    signed_payload, expiration_timestamp = sign_map_tile_payload(payload_str)
+    signed_payload, expiration_timestamp = get_signature_for_vector_layer(layer_id)
 
     # Build query params for tile request
     query_params = {
-        "filter": filter_param,
-        "limit": limit_param,
+        "filter": f"layer_id='{layer_id}'",
+        "limit": -1,
         "secure": signed_payload,
         "expires": expiration_timestamp,
     }
@@ -509,6 +497,26 @@ def get_tile_url_with_signed_payload(layer_id: str) -> str:
     signed_url = f"{base_url}?{urlencode(query_params)}"
 
     return signed_url
+
+
+def get_signature_for_vector_layer(layer_id: str) -> Tuple[str, int]:
+    """Return signed payload for a vector layer's tile requests.
+
+    Signs the percent-encoded `filter` and `limit` query params that
+    get_tile_url_with_signed_payload puts in the tile URL and varnish/default.vcl
+    verifies.
+
+    Args:
+        layer_id (str): Unique ID for vector layer.
+
+    Returns:
+        Tuple[str, int]: Signed payload and its expiration timestamp.
+    """
+    encoded_filter = quote_plus(f"layer_id='{layer_id}'")
+    encoded_limit = quote_plus(str(-1))
+
+    # Sign payload (expiration defaults to 10 minutes)
+    return sign_map_tile_payload(encoded_filter + encoded_limit)
 
 
 def get_signature_for_data_product(
