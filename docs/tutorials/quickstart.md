@@ -41,7 +41,7 @@ From the root directory of the repository, run:
 python3 -m d2s_admin quickstart init
 ```
 
-This copies the example environment files and creates the `tusd-data/` upload directory.
+This copies the example environment files, generates random secrets for this install (including the tile signing key in `.env`), and creates the `tusd-data/` upload directory.
 
 ## Step 3: Start the services
 

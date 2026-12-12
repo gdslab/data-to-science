@@ -111,7 +111,7 @@ python3 -m d2s_admin quickstart init
 python3 -m d2s_admin quickstart up
 ```
 
-The `init` command copies the example environment files and creates the `tusd-data/` upload directory. The `up` command starts all service containers in the background.
+The `init` command copies the example environment files, generates random secrets for this install (including the tile signing key in `.env`), and creates the `tusd-data/` upload directory. The `up` command starts all service containers in the background.
 
 #### 👤 Create a superuser
 
@@ -148,15 +148,19 @@ If you prefer to set up manually instead of using `d2s_admin`:
    ```
    openssl rand -hex 32
    ```
-3. Create the upload directory:
+3. Create a `.env` file with a random tile signing key. The backend and Varnish both read it, and Compose will not start without it:
+   ```
+   echo "TILE_SIGNING_SECRET_KEY=$(openssl rand -base64 64 | tr -d '\n')" > .env
+   ```
+4. Create the upload directory:
    ```
    mkdir tusd-data
    ```
-4. Start the containers:
+5. Start the containers:
    ```
    docker compose -f docker-compose.quickstart.yml up -d
    ```
-5. Stop the containers:
+6. Stop the containers:
    ```
    docker compose -f docker-compose.quickstart.yml stop
    ```
