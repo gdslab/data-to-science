@@ -224,8 +224,8 @@ The v2.0.0 quickstart file sets its own tile signing key, and it is the same in
 every installation. Keep a v2.0.0 quickstart stack on the local machine, where
 that file binds it. Later versions generate a key per installation: after
 checking one out, run `python3 -m d2s_admin quickstart init` once before
-`quickstart up`. It creates only `.env` with a new random key and leaves the
-other environment files alone.
+`quickstart up`. It writes a new random key to `.env`, adding it to an existing
+`.env` if needed, and leaves the other environment files alone.
 
 #### API changes
 
