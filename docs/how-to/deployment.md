@@ -220,9 +220,12 @@ The tag's `docker-compose.quickstart.yml` names the v2.0.0 images, while
 running. Finish with step 6, adding `-f docker-compose.quickstart.yml` to
 the `docker compose` commands in that guide.
 
-The quickstart file sets its own tile signing key, and it is the same in every
-installation. Keep a quickstart stack on the local machine, where that file
-binds it.
+The v2.0.0 quickstart file sets its own tile signing key, and it is the same in
+every installation. Keep a v2.0.0 quickstart stack on the local machine, where
+that file binds it. Later versions generate a key per installation: after
+checking one out, run `python3 -m d2s_admin quickstart init` once before
+`quickstart up`. It creates only `.env` with a new random key and leaves the
+other environment files alone.
 
 #### API changes
 
