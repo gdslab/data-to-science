@@ -24,6 +24,7 @@ TEST_TIF_OUTSIDE_LON = -87.5
 TEST_TIF_OUTSIDE_LAT = 41.0
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n"
+JPEG_BYTES = b"\xff\xd8\xff\xe0"
 
 
 def test_read_public_data_product_bounds(client: TestClient, db: Session):
@@ -227,13 +228,17 @@ def _make_data_product_public(db: Session, data_product: SampleDataProduct) -> N
 
 
 def _mock_tile_response(
-    status_code: int = 200, content: bytes = PNG_BYTES, text: str = ""
+    status_code: int = 200,
+    content: bytes = PNG_BYTES,
+    text: str = "",
+    content_type: str = "image/png",
 ) -> MagicMock:
     """Create a mock titiler tile response."""
     mock_response = MagicMock()
     mock_response.status_code = status_code
     mock_response.content = content
     mock_response.text = text
+    mock_response.headers = {"content-type": content_type}
     return mock_response
 
 
@@ -420,3 +425,25 @@ def test_read_map_tiles_propagates_titiler_error(
 
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert response.json()["detail"] == "Error: boom"
+
+
+@patch("app.api.api_v1.endpoints.public.httpx.AsyncClient")
+def test_read_map_tiles_passes_upstream_content_type(
+    mock_async_client_cls: MagicMock, client: TestClient, db: Session
+) -> None:
+    """A JPEG tile from titiler is labelled JPEG, not PNG."""
+    data_product = SampleDataProduct(db)
+    _make_data_product_public(db, data_product)
+    _mock_titiler_client(
+        mock_async_client_cls,
+        _mock_tile_response(content=JPEG_BYTES, content_type="image/jpeg"),
+    )
+
+    response = client.get(
+        f"{settings.API_V1_STR}/public/maptiles"
+        f"?z=12&x=1049&y=1533&data_product_id={data_product.obj.id}&scale=2"
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.content == JPEG_BYTES

@@ -187,7 +187,12 @@ async def get_map_tiles_for_data_product(
         # timeout request after 30 seconds
         response = await client.get(tile_url, timeout=30.0)
     if response.status_code == 200:
-        return StreamingResponse(BytesIO(response.content), media_type="image/png")
+        # titiler picks JPEG for a fully opaque tile and PNG where pixels are
+        # masked
+        return StreamingResponse(
+            BytesIO(response.content),
+            media_type=response.headers.get("content-type", "image/png"),
+        )
     else:
         raise HTTPException(
             status_code=response.status_code, detail=f"Error: {response.text}"
