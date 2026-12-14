@@ -30,7 +30,7 @@ import {
   SelectedTeamIdsAction,
   TileScaleAction,
 } from './Maps';
-import { areProjectsEqual, isPublicOnly } from './utils';
+import { areProjectsEqual, DEFAULT_TILE_SCALE, isPublicOnly } from './utils';
 
 function activeDataProductReducer(
   state: DataProduct | null,
@@ -259,7 +259,7 @@ function tileScaleReducer(state: number, action: TileScaleAction) {
       if (action.payload > 0 && action.payload < 5) {
         return action.payload;
       } else {
-        return 2;
+        return DEFAULT_TILE_SCALE;
       }
     }
     default:
@@ -337,7 +337,7 @@ const context: {
   projectsVisibleDispatch: () => {},
   selectedTeamIds: [],
   selectedTeamIdsDispatch: () => {},
-  tileScale: 2,
+  tileScale: DEFAULT_TILE_SCALE,
   tileScaleDispatch: () => {},
 };
 
@@ -388,7 +388,10 @@ export function MapContextProvider({
     selectedTeamIdsReducer,
     []
   );
-  const [tileScale, tileScaleDispatch] = useReducer(tileScaleReducer, 2);
+  const [tileScale, tileScaleDispatch] = useReducer(
+    tileScaleReducer,
+    DEFAULT_TILE_SCALE
+  );
   const [pointCloudViewer, pointCloudViewerDispatch] = useReducer(
     pointCloudViewerReducer,
     'potree'
