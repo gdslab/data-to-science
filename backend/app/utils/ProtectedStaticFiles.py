@@ -256,7 +256,7 @@ def verify_api_key_raw_data_access(
     return False
 
 
-def verify_static_file_access(request: Request) -> None:
+def verify_static_file_access(request: Request, path: str) -> None:
     """
     Verify if requested static file has restricted or unrestricted access. If
     restricted, verify client requesting a static file has access to the project
@@ -264,6 +264,8 @@ def verify_static_file_access(request: Request) -> None:
 
     Args:
         request (Request): Client request for a static file
+        path (str): URL path of the file that will be served, from
+            ProtectedStaticFiles.get_checked_path
 
     Raises:
         HTTPException: Client not authenticated
@@ -271,8 +273,8 @@ def verify_static_file_access(request: Request) -> None:
         HTTPException: User does not have access to project
     """
     # check if access to color bar's data product is restricted or public
-    if "colorbars" in request.url.path:
-        request_path = Path(request.url.path)
+    if "colorbars" in path:
+        request_path = Path(path)
         try:
             # Get the parent directory name (should be data product ID)
             parent_name = request_path.parents[1].name
@@ -295,9 +297,9 @@ def verify_static_file_access(request: Request) -> None:
             db.close()
 
     # check if access to requested data product is restricted or public
-    if "data_products" in request.url.path and "colorbars" not in request.url.path:
+    if "data_products" in path and "colorbars" not in path:
         # Split path and get the portion after "data_products"
-        path_after_dp = safe_path_split(request.url.path, "data_products", 1)
+        path_after_dp = safe_path_split(path, "data_products", 1)
         request_path = Path(path_after_dp)
         try:
             # Get the parent directory name (should be data product ID)
@@ -349,9 +351,9 @@ def verify_static_file_access(request: Request) -> None:
             db.close()
 
     # check if access to requested raw data is restricted or public
-    if "raw_data" in request.url.path:
+    if "raw_data" in path:
         # Split path and get the portion after "raw_data"
-        path_after_rd = safe_path_split(request.url.path, "raw_data", 1)
+        path_after_rd = safe_path_split(path, "raw_data", 1)
         request_path = Path(path_after_rd)
         try:
             # Get the parent directory name (should be raw data ID)
@@ -402,14 +404,14 @@ def verify_static_file_access(request: Request) -> None:
             db.close()
 
     # Handle project-scoped files (vector data, previews, etc.)
-    if "projects" in request.url.path and "indoor_projects" not in request.url.path:
+    if "projects" in path and "indoor_projects" not in path:
         # Safely extract project ID from URL
-        project_id_str = safe_path_split(request.url.path, "/projects/", 1)
+        project_id_str = safe_path_split(path, "/projects/", 1)
         project_id_str = safe_path_split(project_id_str, "/", 0)
         project_id_uuid = validate_and_extract_uuid(project_id_str)
 
         # Preview images of published, active projects are publicly accessible
-        if request.url.path.endswith("/preview_map.png"):
+        if path.endswith("/preview_map.png"):
             db_preview = SessionLocal()
             try:
                 preview_project = crud.project.get(db_preview, id=project_id_uuid)
@@ -485,7 +487,7 @@ def verify_static_file_access(request: Request) -> None:
             )
         finally:
             db_project.close()
-    elif "users" in request.url.path:
+    elif "users" in path:
         # Users path requires JWT authentication
         access_token = request.cookies.get("access_token")
         token = extract_bearer_token(access_token)
@@ -506,13 +508,11 @@ def verify_static_file_access(request: Request) -> None:
             )
 
         # Validate user ID in URL (safe_path_split handles traversal checks)
-        user_id_str = safe_path_split(request.url.path, "/users/", 1)
+        user_id_str = safe_path_split(path, "/users/", 1)
         user_id_str = safe_path_split(user_id_str, "/", 0)
-    elif "indoor_projects" in request.url.path:
+    elif "indoor_projects" in path:
         # Safely extract indoor project ID from URL
-        indoor_project_id_str = safe_path_split(
-            request.url.path, "/indoor_projects/", 1
-        )
+        indoor_project_id_str = safe_path_split(path, "/indoor_projects/", 1)
         indoor_project_id_str = safe_path_split(indoor_project_id_str, "/", 0)
         indoor_project_id_uuid = validate_and_extract_uuid(indoor_project_id_str)
 
@@ -562,16 +562,40 @@ class ProtectedStaticFiles(StaticFiles):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
 
+    def get_checked_path(self, scope: Scope) -> str:
+        """Return the URL path of the file a request will be served.
+
+        The access check must decide on the path StaticFiles serves, which can
+        differ from request.url.path: StaticFiles resolves "." and ".."
+        segments, and request.url is parsed again from the decoded path, so a
+        "?" or "#" sent percent-encoded cuts it short.
+
+        Args:
+            scope (Scope): ASGI scope of the request
+
+        Raises:
+            HTTPException: The path has a ".." segment or a backslash
+
+        Returns:
+            str: Mount path joined with the path StaticFiles serves
+        """
+        if ".." in scope["path"].split("/") or "\\" in scope["path"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid path"
+            )
+        return f"{scope.get('root_path', '')}/{self.get_path(scope)}"
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         assert scope["type"] == "http"
 
         request = Request(scope, receive)
+        path = self.get_checked_path(scope)
         # The check makes blocking database calls
-        await run_in_threadpool(verify_static_file_access, request)
+        await run_in_threadpool(verify_static_file_access, request, path)
 
         # Check if this is a request for a vector parquet file
-        parsed_path = parse_vector_parquet_path(request.url.path)
-        if parsed_path and request.url.path.endswith(".parquet"):
+        parsed_path = parse_vector_parquet_path(path)
+        if parsed_path and path.endswith(".parquet"):
             project_id, layer_id = parsed_path
             static_dir = get_static_dir()
             parquet_path = os.path.join(
@@ -621,8 +645,8 @@ class ProtectedStaticFiles(StaticFiles):
                     db.close()
 
         # Check if this is a request for a vector FlatGeobuf file
-        parsed_fgb_path = parse_vector_flatgeobuf_path(request.url.path)
-        if parsed_fgb_path and request.url.path.endswith(".fgb"):
+        parsed_fgb_path = parse_vector_flatgeobuf_path(path)
+        if parsed_fgb_path and path.endswith(".fgb"):
             project_id, layer_id = parsed_fgb_path
             static_dir = get_static_dir()
             fgb_path = os.path.join(
