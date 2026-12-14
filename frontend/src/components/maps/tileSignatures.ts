@@ -48,6 +48,9 @@ const renewalPausedUntil = new Map<string, number>();
 const renewals = new Map<string, Promise<void>>();
 let queuedTargets: TileSignatureTarget[] = [];
 let queuedRenewal: Promise<void> | null = null;
+// Set once Varnish refuses the signature headers, as a Varnish image older
+// than this frontend does; tiles are then signed in the query string
+let signInQuery = false;
 
 function keyOf({ kind, id }: TileSignatureTarget): string {
   return `${kind}:${id}`;
@@ -231,21 +234,37 @@ function getTarget(url: URL): TileSignatureTarget {
   throw new Error(`No data product or vector layer in ${url.pathname}`);
 }
 
-function fetchSigned(
+async function fetchSigned(
   url: string,
   signature: TileSignature,
   requestParameters: RequestParameters,
   abortController: AbortController
 ): Promise<Response> {
+  const init: RequestInit = {
+    cache: requestParameters.cache,
+    credentials: requestParameters.credentials,
+    headers: requestParameters.headers,
+    signal: abortController.signal,
+  };
+
+  if (!signInQuery) {
+    // In headers, the tile's URL stays the same when its signature is
+    // renewed, so the browser can reuse the copy it already has
+    const response = await fetch(url, {
+      ...init,
+      headers: {
+        ...requestParameters.headers,
+        'X-Tile-Expires': String(signature.expires),
+        'X-Tile-Signature': signature.secure,
+      },
+    });
+    if (response.status !== 400) return response;
+    signInQuery = true;
+  }
   // Appended last, after every parameter Varnish keeps in its cache key
   return fetch(
     `${url}&expires=${signature.expires}&secure=${signature.secure}`,
-    {
-      cache: requestParameters.cache,
-      credentials: requestParameters.credentials,
-      headers: requestParameters.headers,
-      signal: abortController.signal,
-    }
+    init
   );
 }
 
