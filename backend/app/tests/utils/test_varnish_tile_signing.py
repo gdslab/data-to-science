@@ -229,6 +229,17 @@ def test_varnish_accepts_raster_signature_in_headers() -> None:
 
 
 @pytest_requires_varnish
+def test_varnish_accepts_signed_webp_tile_url() -> None:
+    """A raster tile requested as WebP, as the web map does, is let through."""
+    path, values = signed_raster_request()
+    headers = signature_headers(values)
+
+    response = get_tile(f"{path}.webp", values, headers=headers)
+
+    assert response.status_code not in (400, 403)
+
+
+@pytest_requires_varnish
 def test_varnish_accepts_vector_signature_in_headers() -> None:
     """A vector tile request may carry its signature in headers."""
     path, values = signed_tile_request()

@@ -30,8 +30,9 @@ function constructRasterTileUrl(
   // tile matrix set
   const tms = 'WebMercatorQuad';
 
-  // parts of path for fetching tiles
-  const resourcePath = `/cog/tiles/${tms}/{z}/{x}/{y}`;
+  // parts of path for fetching tiles; WebP keeps transparency where pixels are
+  // masked at a fraction of PNG's size
+  const resourcePath = `/cog/tiles/${tms}/{z}/{x}/{y}.webp`;
   const queryParams = getTitilerQueryParams(
     cogUrl,
     dataProduct,

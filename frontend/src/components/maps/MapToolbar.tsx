@@ -2,6 +2,10 @@ import { MapIcon, ScaleIcon } from '@heroicons/react/24/outline';
 
 import Checkbox from '../Checkbox';
 import { useMapContext } from './MapContext';
+import { DEFAULT_TILE_SCALE, getTitilerTileSize } from './utils';
+
+const defaultTileSize = getTitilerTileSize(DEFAULT_TILE_SCALE);
+const increasedTileSize = getTitilerTileSize(DEFAULT_TILE_SCALE * 2);
 
 function classNames(...classes: string[]) {
   return classes.filter(Boolean).join(' ');
@@ -49,18 +53,20 @@ export default function MapToolbar() {
           <Checkbox
             id="scale-checkbox"
             name="scale"
-            checked={tileScale === 4}
+            checked={tileScale === DEFAULT_TILE_SCALE * 2}
             onChange={(e) => {
               tileScaleDispatch({
                 type: 'set',
-                payload: e.currentTarget.checked ? 4 : 2,
+                payload: e.currentTarget.checked
+                  ? DEFAULT_TILE_SCALE * 2
+                  : DEFAULT_TILE_SCALE,
               });
             }}
           />
           <label
             htmlFor="scale-checkbox"
             className="ms-2 text-sm font-medium text-gray-900"
-            title="Increases tile resolution from 512x512 to 1024x1024"
+            title={`Increases tile resolution from ${defaultTileSize}x${defaultTileSize} to ${increasedTileSize}x${increasedTileSize}`}
           >
             Increase tile resolution
           </label>

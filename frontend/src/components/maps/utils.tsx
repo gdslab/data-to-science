@@ -544,6 +544,12 @@ function getTitilerTileSize(tileScale: number): number {
 }
 
 /**
+ * Tile scale a map starts with: tiles at the screen's pixel density, 512 px on
+ * a high-density screen and 256 px otherwise. Read once, when the app loads.
+ */
+const DEFAULT_TILE_SCALE = window.devicePixelRatio > 1 ? 2 : 1;
+
+/**
  * Returns query parameters for titiler /cog endpoint, without the signature:
  * tile requests are signed when they are sent (see tileSignatures.ts).
  * @param dataProduct Active data product.
@@ -919,6 +925,7 @@ export {
   calculateBoundsFromGeoJSON,
   createDefaultSingleBandSymbology,
   createDefaultMultibandSymbology,
+  DEFAULT_TILE_SCALE,
   exportDataProductToJpeg,
   filterValidGeoJSONFeatures,
   filterValidProjects,
