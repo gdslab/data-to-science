@@ -447,3 +447,12 @@ def test_read_map_tiles_passes_upstream_content_type(
     assert response.status_code == status.HTTP_200_OK
     assert response.headers["content-type"] == "image/jpeg"
     assert response.content == JPEG_BYTES
+
+
+def test_read_map_tiles_is_marked_deprecated(client: TestClient) -> None:
+    """The OpenAPI schema marks the map tile proxy deprecated."""
+    response = client.get(f"{settings.API_V1_STR}/openapi.json")
+
+    assert response.status_code == status.HTTP_200_OK
+    operation = response.json()["paths"][f"{settings.API_V1_STR}/public/maptiles"]
+    assert operation["get"]["deprecated"] is True

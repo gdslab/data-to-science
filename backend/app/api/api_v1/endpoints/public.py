@@ -126,7 +126,7 @@ async def get_vector_tiles_for_vector_layer(
         )
 
 
-@router.get("/maptiles")
+@router.get("/maptiles", deprecated=True)
 async def get_map_tiles_for_data_product(
     x: int,
     y: int,
@@ -139,6 +139,14 @@ async def get_map_tiles_for_data_product(
     current_user: models.User = Depends(deps.get_optional_current_user),
     db: Session = Depends(deps.get_db),
 ) -> StreamingResponse:
+    """Return a raster tile for a data product, fetched through varnish.
+
+    Deprecated: the web map requests signed tiles from /cog itself, with the
+    signature that comes with each data product and renewals from
+    GET /public/tile_signatures. This endpoint is kept for clients that still
+    call it. A data product is served when it is public or the caller is a
+    member of its project. The tile keeps titiler's Content-Type, JPEG or PNG.
+    """
     if os.environ.get("RUNNING_TESTS") == "1":
         upload_dir = settings.TEST_STATIC_DIR
     else:
