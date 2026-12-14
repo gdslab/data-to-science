@@ -50,6 +50,8 @@ Signatures are stripped from the cache key, so users viewing the same data produ
 
 Signatures expire ten minutes after they are issued. The API returns them with data products (`signature`) and vector layers (`signed_url`). The web map keeps them current itself: its tile URL templates carry no signature, and a custom MapLibre protocol adds the newest one to each tile request. It renews a signature through `GET /api/v1/public/tile_signatures` once the signature is five minutes old, or when Varnish refuses a request with 403. A map left open keeps loading tiles, and a renewal does not reload the tiles already on screen.
 
+Viewers of a published project load tiles the same way, signed in or not. The project's public data products come with their signatures, and the renewal endpoint signs a public data product for anyone. `GET /api/v1/public/maptiles`, which fetched each tile through the backend, is deprecated and kept for clients that still call it.
+
 ## Why this architecture?
 
 - **Cloud-native formats** (COG, COPC) eliminate the need to pre-generate tile pyramids, reducing storage and processing overhead.
