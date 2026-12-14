@@ -18,7 +18,9 @@ Client → Varnish Cache → TiTiler (raster)
 
 The frontend requests tiles using standard `{z}/{x}/{y}` URL patterns. TiTiler supports dynamic band selection, rescaling, and color map application — the frontend uses these capabilities for visualization controls like band combination selection and color ramp adjustments.
 
-D2S requires **TiTiler 2.0 or later**. Tile requests set the pixel dimensions with the `tilesize` query parameter, which replaced the `@{scale}x` path suffix removed in TiTiler 2.0. Tiles are rendered at 512x512 by default, or 1024x1024 when "Increase tile resolution" is enabled in the map tools. MapLibre places them on a 256 pixel tile grid either way, so a larger `tilesize` raises pixel density rather than changing which tiles are fetched.
+D2S requires **TiTiler 2.0 or later**. Tile requests set the pixel dimensions with the `tilesize` query parameter, which replaced the `@{scale}x` path suffix removed in TiTiler 2.0. The web map matches tiles to the screen it starts on: 512x512 on a high-density screen (a device pixel ratio above 1) and 256x256 otherwise. "Increase tile resolution" in the map tools doubles that, to 1024x1024 or 512x512. MapLibre places them on a 256 pixel tile grid either way, so a larger `tilesize` raises pixel density rather than changing which tiles are fetched.
+
+The web map requests tiles as WebP (`{z}/{x}/{y}.webp`). Without a format in the path, TiTiler answers with JPEG when every pixel of the tile has data and with PNG when some are masked, as on a raster's edge. WebP is lossy like JPEG but keeps the transparency, so edge tiles are a fraction of the size of PNG.
 
 On startup the backend probes TiTiler's `/healthz` endpoint and logs the version it finds. An unsupported version is reported as an error in the backend logs, and `/api/v1/health` returns the detected version alongside a `compatible` flag. Set `TITILER_URL` in `backend.env` if TiTiler is not reachable at the default `http://titiler:8888`.
 
