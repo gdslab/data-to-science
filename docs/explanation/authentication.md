@@ -78,6 +78,8 @@ This approach allows tiles to be cached and served efficiently without requiring
 
 Signatures last ten minutes. The web map renews them through `GET /api/v1/public/tile_signatures`, which applies the same rules as the endpoints that issue them: a public data product is signed for anyone, and a private data product or a vector layer only for members of its project.
 
+The web map sends a signature in the `X-Tile-Expires` and `X-Tile-Signature` request headers rather than in the URL. Beside a Varnish image too old to accept those headers, it puts the signature in the URL for the rest of the session. Browsers keep the tiles they load for up to an hour: a tile that a user could see stays in that browser's cache for up to an hour after they sign out or lose access to the project. See [Tile Serving](tile-serving.md#caching-with-varnish).
+
 ## Further reading
 
 - [Roles and Permissions](../reference/roles-permissions.md) — Complete permission matrix for all resources

@@ -52,6 +52,10 @@ Signatures expire ten minutes after they are issued. The API returns them with d
 
 Viewers of a published project load tiles the same way, signed in or not. The project's public data products come with their signatures, and the renewal endpoint signs a public data product for anyone. `GET /api/v1/public/maptiles`, which fetched each tile through the backend, is deprecated and kept for clients that still call it.
 
+Varnish accepts the signature in two forms: the `expires` and `secure` query parameters, as in the URLs the API returns, or the `X-Tile-Expires` and `X-Tile-Signature` request headers. When a request has both, the query parameters are used. The web map sends the headers, so a tile's URL stays the same when its signature is renewed. If Varnish answers 400 to a request signed with headers, as a Varnish image older than the frontend does, the web map signs tiles in the query string for the rest of the session.
+
+Because a tile URL without its signature is the same for every user, Varnish marks successful tile responses `Cache-Control: private, max-age=3600`. The browser that loaded a tile may reuse it for an hour, so reloading a map or panning back does not download it again, but a shared cache in front of D2S may not store it. Errors and refused signatures are marked `no-store`.
+
 ## Why this architecture?
 
 - **Cloud-native formats** (COG, COPC) eliminate the need to pre-generate tile pyramids, reducing storage and processing overhead.

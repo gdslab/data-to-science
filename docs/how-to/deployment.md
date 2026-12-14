@@ -138,6 +138,20 @@ Quickstart deployments use the prebuilt `gdslab/d2s-varnish` image and need a
 release that includes the matching VCL. A backend paired with an older varnish
 returns HTTP 403 `Invalid signature` on every raster tile.
 
+Varnish also accepts the signature in the `X-Tile-Expires` and
+`X-Tile-Signature` request headers, which the web map sends so that a tile's
+URL does not change when its signature is renewed. A varnish image from before
+the headers were added answers those requests with HTTP 400, and the web map
+then switches to the query string. Tiles keep loading if that image checks the
+same signature format as the backend (see above), but browsers cannot reuse
+tiles until varnish is updated.
+
+Varnish marks tile responses `Cache-Control: private, max-age=3600`, so only
+the browser that loaded a tile may keep it. Do not configure a proxy or CDN in
+front of D2S to cache `/cog` or `/mvt` responses in spite of that header: the
+URLs the web map requests carry no signature, so a shared cache would serve a
+private tile to anyone who asks for its URL.
+
 ### Upgrading from v1.1.0
 
 v2.0.0 contains everything merged since the `v1.1.0` tag. The steps below also
