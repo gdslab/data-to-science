@@ -1,7 +1,5 @@
 import Slider from '@mui/material/Slider';
 
-import { getUniqueValues } from './IForesterMap';
-
 type FilterSlider = {
   name: string;
   label: string;
@@ -35,6 +33,27 @@ function snapToStep(
   return Number(snapped.toFixed(getDecimalPlaces(step)));
 }
 
+const MAX_TICKS = 6;
+
+// Round numbers 1, 2 or 5 × 10^k apart, at most MAX_TICKS of them, so the
+// labels are evenly spaced and cannot overlap on the short slider
+function getTickValues(min: number, max: number, step: number): number[] {
+  if (max <= min) return [min];
+  const magnitude = 10 ** Math.floor(Math.log10((max - min) / MAX_TICKS));
+  let ticks: number[] = [];
+  // 10 × magnitude always fits: it splits the range into fewer than MAX_TICKS
+  for (const multiple of [1, 2, 5, 10]) {
+    const interval = Math.max(multiple * magnitude, step);
+    const last = Math.floor(countSteps(max, interval));
+    ticks = [];
+    for (let i = Math.ceil(countSteps(min, interval)); i <= last; i++) {
+      ticks.push(Number((i * interval).toFixed(6)));
+    }
+    if (ticks.length <= MAX_TICKS) break;
+  }
+  return ticks;
+}
+
 export default function FilterSlider({
   name,
   label,
@@ -51,42 +70,14 @@ export default function FilterSlider({
     return `${formatValue(value)} ${unit}`;
   }
 
-  const marks = (() => {
-    const uniqueValues = getUniqueValues(values) as number[];
-
-    if (uniqueValues.length <= 10) {
-      return uniqueValues.map((v) => ({
-        label: `${formatValue(v)} ${unit}`,
-        value: v as number,
-      }));
-    }
-
-    // Sort the values
-    const sortedValues = uniqueValues.sort((a, b) => a - b);
-
-    // Select 10 evenly distributed values
-    const step = Math.floor(sortedValues.length / 9); // 9 intervals = 10 values
-    const selectedValues = sortedValues.filter(
-      (_, index) => index % step === 0
-    );
-
-    // Ensure the last value is included (in case of rounding issues)
-    if (
-      selectedValues[selectedValues.length - 1] !==
-      sortedValues[sortedValues.length - 1]
-    ) {
-      selectedValues.push(sortedValues[sortedValues.length - 1]);
-    }
-
-    return selectedValues.map((v) => ({
-      label: `${formatValue(v)} ${unit}`,
-      value: v,
-    }));
-  })();
-
   // Snap bounds outward to the step so the end values stay selectable
   const min = snapToStep(Math.min(...values), step, Math.floor);
   const max = snapToStep(Math.max(...values), step, Math.ceil);
+
+  const marks = getTickValues(min, max, step).map((v) => ({
+    label: `${v} ${unit}`,
+    value: v,
+  }));
 
   return (
     <div className="flex justify-center h-52 p-2.5">
