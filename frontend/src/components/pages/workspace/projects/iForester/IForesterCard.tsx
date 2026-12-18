@@ -6,6 +6,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 import { useIForesterControlContext } from './IForesterContext';
+import { formatDBH } from './utils';
 import { IForester } from '../Project';
 
 const PropertyLabel = ({ children }) => (
@@ -104,7 +105,7 @@ export default function IForesterCard({
       </div>
       <div className="grid grid-cols-2">
         <PropertyLabel>DBH</PropertyLabel>
-        <PropertyValue>{submission.dbh.toFixed(3)} m</PropertyValue>
+        <PropertyValue>{formatDBH(submission.dbh)} cm</PropertyValue>
         <PropertyLabel>Distance</PropertyLabel>
         <PropertyValue>{submission.distance.toFixed(3)} m</PropertyValue>
         <PropertyLabel>Height</PropertyLabel>

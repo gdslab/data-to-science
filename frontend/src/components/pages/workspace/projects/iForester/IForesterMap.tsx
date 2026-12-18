@@ -141,12 +141,12 @@ export default function IForesterMap() {
         <IForesterCluster geojsonData={filteredLocationsGeoJSON} />
       )}
 
-      {/* Filter control */}
-      <IForesterControl />
-
       {/* General controls */}
       <NavigationControl />
       <ScaleControl />
+
+      {/* Filter control, after NavigationControl so it stacks below it */}
+      <IForesterControl />
     </Map>
   );
 }
