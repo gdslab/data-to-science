@@ -116,7 +116,7 @@ environments = ["sys_platform == 'linux'"]
 # The tradeoff is deliberate. Nothing published after this instant can enter the
 # tree, security releases included, until someone moves the date. Do that as its
 # own change, so taking newer versions is a visible act rather than a side effect.
-exclude-newer = "2026-07-16T04:00:00Z"
+exclude-newer = "2026-12-18T04:00:00Z"
 
 # Built from source so every package links the single GDAL/GEOS/PROJ in /opt/geo.
 # Wheels would each vendor their own copy, putting three GDAL builds in the image
