@@ -112,7 +112,8 @@ export default function FilterSlider({
           },
           '& .MuiSlider-markLabel': {
             fontSize: '10px',
-            color: '#ABABAB',
+            // Tailwind slate-500: 4.76:1 on the white panel, above WCAG AA's 4.5:1
+            color: '#64748B',
             left: '30px',
           },
           '& .MuiSlider-valueLabel': {
