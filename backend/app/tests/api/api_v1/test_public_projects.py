@@ -1,4 +1,5 @@
 import uuid
+from urllib.parse import quote_plus
 
 from fastapi import status
 from fastapi.testclient import TestClient
@@ -13,6 +14,7 @@ from app.tests.utils.data_product import SampleDataProduct
 from app.tests.utils.flight import create_flight
 from app.tests.utils.job import create_job
 from app.tests.utils.project import create_project
+from app.tests.utils.utils import expected_tile_signature
 
 API_URL = f"{settings.API_V1_STR}/public/projects"
 
@@ -42,6 +44,21 @@ def _make_data_product_public(db: Session, data_product_id: uuid.UUID) -> None:
         .values(is_public=True)
     )
     db.commit()
+
+
+def _published_raster(db: Session) -> SampleDataProduct:
+    """Create a processed public raster in a published project."""
+    sample = SampleDataProduct(db, skip_job=True)
+    create_job(
+        db,
+        data_product_id=sample.obj.id,
+        name="upload-data-product",
+        state=State.COMPLETED,
+        status=Status.SUCCESS,
+    )
+    _publish(db, sample.project)
+    _make_data_product_public(db, sample.obj.id)
+    return sample
 
 
 # ---------------------------------------------------------------------------
@@ -186,6 +203,44 @@ def test_read_published_project_flights_includes_public_data_products(
     assert len(flights) == 1
     assert len(flights[0]["data_products"]) == 1
     assert flights[0]["data_products"][0]["id"] == str(sample.obj.id)
+
+
+def test_read_published_project_flights_signs_public_rasters(
+    client: TestClient, db: Session
+) -> None:
+    """Each public raster comes with the tile signature varnish checks, so the
+    web map can request its tiles from /cog without signing in."""
+    sample = _published_raster(db)
+
+    response = client.get(f"{API_URL}/{sample.project.id}/flights")
+
+    assert response.status_code == status.HTTP_200_OK
+    signature = response.json()[0]["data_products"][0]["signature"]
+    assert signature["secure"] == expected_tile_signature(
+        signature["expires"], str(sample.obj.id) + quote_plus(sample.obj.filepath)
+    )
+
+
+def test_read_published_project_flights_rasters_renew_without_login(
+    client: TestClient, db: Session
+) -> None:
+    """A viewer who is not signed in can renew the signature of every raster the
+    published project lists, so its tiles keep loading after ten minutes."""
+    sample = _published_raster(db)
+    flights = client.get(f"{API_URL}/{sample.project.id}/flights").json()
+    data_product_ids = [
+        data_product["id"]
+        for flight in flights
+        for data_product in flight["data_products"]
+    ]
+
+    response = client.get(
+        f"{settings.API_V1_STR}/public/tile_signatures",
+        params={"data_product_id": data_product_ids},
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert set(response.json()["data_products"]) == {str(sample.obj.id)}
 
 
 def test_read_published_project_flights_excludes_private_data_products(

@@ -18,7 +18,9 @@ Client → Varnish Cache → TiTiler (raster)
 
 The frontend requests tiles using standard `{z}/{x}/{y}` URL patterns. TiTiler supports dynamic band selection, rescaling, and color map application — the frontend uses these capabilities for visualization controls like band combination selection and color ramp adjustments.
 
-D2S requires **TiTiler 2.0 or later**. Tile requests set the pixel dimensions with the `tilesize` query parameter, which replaced the `@{scale}x` path suffix removed in TiTiler 2.0. Tiles are rendered at 512x512 by default, or 1024x1024 when "Increase tile resolution" is enabled in the map tools. MapLibre places them on a 256 pixel tile grid either way, so a larger `tilesize` raises pixel density rather than changing which tiles are fetched.
+D2S requires **TiTiler 2.0 or later**. Tile requests set the pixel dimensions with the `tilesize` query parameter, which replaced the `@{scale}x` path suffix removed in TiTiler 2.0. The web map matches tiles to the screen it starts on: 512x512 on a high-density screen (a device pixel ratio above 1) and 256x256 otherwise. "Increase tile resolution" in the map tools doubles that, to 1024x1024 or 512x512. MapLibre places them on a 256 pixel tile grid either way, so a larger `tilesize` raises pixel density rather than changing which tiles are fetched.
+
+The web map requests tiles as WebP (`{z}/{x}/{y}.webp`). Without a format in the path, TiTiler answers with JPEG when every pixel of the tile has data and with PNG when some are masked, as on a raster's edge. WebP is lossy like JPEG but keeps the transparency, so edge tiles are a fraction of the size of PNG.
 
 On startup the backend probes TiTiler's `/healthz` endpoint and logs the version it finds. An unsupported version is reported as an error in the backend logs, and `/api/v1/health` returns the detected version alongside a `compatible` flag. Set `TITILER_URL` in `backend.env` if TiTiler is not reachable at the default `http://titiler:8888`.
 
@@ -49,6 +51,12 @@ Rendering parameters such as `bidx`, `rescale`, `colormap_name`, and `tilesize` 
 Signatures are stripped from the cache key, so users viewing the same data product with the same rendering parameters share one cached tile.
 
 Signatures expire ten minutes after they are issued. The API returns them with data products (`signature`) and vector layers (`signed_url`). The web map keeps them current itself: its tile URL templates carry no signature, and a custom MapLibre protocol adds the newest one to each tile request. It renews a signature through `GET /api/v1/public/tile_signatures` once the signature is five minutes old, or when Varnish refuses a request with 403. A map left open keeps loading tiles, and a renewal does not reload the tiles already on screen.
+
+Viewers of a published project load tiles the same way, signed in or not. The project's public data products come with their signatures, and the renewal endpoint signs a public data product for anyone. `GET /api/v1/public/maptiles`, which fetched each tile through the backend, is deprecated and kept for clients that still call it.
+
+Varnish accepts the signature in two forms: the `expires` and `secure` query parameters, as in the URLs the API returns, or the `X-Tile-Expires` and `X-Tile-Signature` request headers. When a request has both, the query parameters are used. The web map sends the headers, so a tile's URL stays the same when its signature is renewed. If Varnish answers 400 to a request signed with headers, as a Varnish image older than the frontend does, the web map signs tiles in the query string for the rest of the session.
+
+Because a tile URL without its signature is the same for every user, Varnish marks successful tile responses `Cache-Control: private, max-age=3600`. The browser that loaded a tile may reuse it for an hour, so reloading a map or panning back does not download it again, but a shared cache in front of D2S may not store it. Errors and refused signatures are marked `no-store`.
 
 ## Why this architecture?
 

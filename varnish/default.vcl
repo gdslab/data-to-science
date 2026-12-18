@@ -48,15 +48,26 @@ acl purge {
 }
 
 sub vcl_recv {
-    # Extract query parameters for authorization
-    set req.http.expires = regsub(req.url, ".*[?&]expires=([^&]+).*", "\1");
-    set req.http.secure = regsub(req.url, ".*[?&]secure=([^&]+).*", "\1");
-
-    # Ensure required parameters are present. regsub returns the subject
-    # unchanged when it does not match, so test the URL rather than the result.
-    if (req.url !~ "[?&]expires=[^&]+" || req.url !~ "[?&]secure=[^&]+") {
+    # The signature comes in the query string (API clients) or in headers (the
+    # web map, whose tile URLs then stay the same when a signature is renewed,
+    # so browsers can reuse tiles they have). The query string wins. Each
+    # branch sets both values or stops, so a client cannot supply them.
+    if (req.url ~ "[?&](expires|secure)=") {
+        # regsub returns the subject unchanged when it does not match, so test
+        # the URL rather than the result
+        if (req.url !~ "[?&]expires=[^&]+" || req.url !~ "[?&]secure=[^&]+") {
+            return (synth(400, "Missing required parameters"));
+        }
+        set req.http.expires = regsub(req.url, ".*[?&]expires=([^&]+).*", "\1");
+        set req.http.secure = regsub(req.url, ".*[?&]secure=([^&]+).*", "\1");
+    } elsif (req.http.X-Tile-Expires && req.http.X-Tile-Signature) {
+        set req.http.expires = req.http.X-Tile-Expires;
+        set req.http.secure = req.http.X-Tile-Signature;
+    } else {
         return (synth(400, "Missing required parameters"));
     }
+    unset req.http.X-Tile-Expires;
+    unset req.http.X-Tile-Signature;
 
     # Check if the request has expired
     if (std.integer(req.http.expires, 0) < std.time2integer(now, 0)) {
@@ -195,6 +206,10 @@ sub vcl_recv {
 }
 
 sub vcl_synth {
+    # The web map asks for the same tile URL again with a new signature, so a
+    # browser must not keep a refusal
+    set resp.http.Cache-Control = "no-store";
+
     if (resp.status == 405) {
         set resp.http.Allow = "GET, HEAD, POST";
         set resp.body = "Method not allowed";
@@ -227,4 +242,21 @@ sub vcl_backend_response {
     # Set TTL and grace period
     set beresp.ttl = 1d;
     set beresp.grace = 6h;
+}
+
+sub vcl_deliver {
+    # A tile URL without its signature is the same for every user, so only the
+    # browser that was allowed to load a tile may keep it: a shared cache would
+    # serve it to anyone. Errors are not kept (titiler marks a 404 cacheable
+    # for an hour).
+    if (req.method == "GET" && resp.status >= 200 && resp.status < 300) {
+        set resp.http.Cache-Control = "private, max-age=3600";
+    } else {
+        set resp.http.Cache-Control = "no-store";
+    }
+    # The hour starts at delivery: a cached tile keeps the Date it was fetched
+    # with, which with Age would count its time in Varnish against the hour
+    set resp.http.Date = now;
+    unset resp.http.Age;
+    unset resp.http.Expires;
 }

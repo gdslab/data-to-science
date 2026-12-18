@@ -14,7 +14,7 @@ A release is a `vX.Y.Z` git tag. Pushing the tag is what publishes: the `Images`
 
 D2S follows [Semantic Versioning](https://semver.org/). The public surface is:
 
-- The HTTP API under `/api/v1`: routes, methods, required parameters, response fields, API key behaviour, and the shape of signed tile URLs.
+- The HTTP API under `/api/v1`: routes, methods, required parameters, response fields, API key behaviour, and the shape of signed tile URLs and of the tile signature headers.
 - The operator contract: environment variables, the example compose files, the `d2s_admin` commands, and the promise that an upgrade is "check out the tag, pull or build, start".
 
 | Bump | When | Example |
