@@ -2,7 +2,7 @@ import '@geoman-io/maplibre-geoman-free/dist/maplibre-geoman.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { useMap } from 'react-map-gl';
+import { useMap } from 'react-map-gl/maplibre';
 import {
   GeoJsonImportFeature,
   GeoJsonShapeFeature,

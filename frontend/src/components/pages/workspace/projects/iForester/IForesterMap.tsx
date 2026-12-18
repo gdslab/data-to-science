@@ -131,7 +131,6 @@ export default function IForesterMap() {
         width: '100%',
         height: '100%',
       }}
-      mapboxAccessToken={mapboxAccessToken || undefined}
       mapStyle={mapStyle}
       maxZoom={25}
       reuseMaps={true}

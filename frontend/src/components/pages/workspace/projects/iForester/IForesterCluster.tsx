@@ -1,6 +1,7 @@
 import { FeatureCollection, Point } from 'geojson';
+import type { GeoJSONSource } from 'maplibre-gl';
 import { useCallback, useEffect } from 'react';
-import { GeoJSONSource, Layer, Source, useMap } from 'react-map-gl/maplibre';
+import { Layer, Source, useMap } from 'react-map-gl/maplibre';
 import bboxPolygon from '@turf/bbox-polygon';
 import booleanContains from '@turf/boolean-contains';
 import { point } from '@turf/helpers';
