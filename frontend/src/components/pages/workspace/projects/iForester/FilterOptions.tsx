@@ -9,6 +9,7 @@ import {
 import { useIForesterControlContext } from './IForesterContext';
 import { getUniqueValues } from './IForesterMap';
 import FilterSlider from './FilterSlider';
+import { formatDBH } from './utils';
 import { useProjectContext } from '../ProjectContext';
 
 type HideShowButton = {
@@ -172,7 +173,7 @@ export default function FilterOptions() {
           <>
             <div className="relative">
               <div className="flex items-center justify-between">
-                <span className="text-md font-bold">DBH (m)</span>
+                <span className="text-md font-bold">DBH (cm)</span>
                 <HideShowButton
                   label="DBH"
                   visible={dbhVisibility}
@@ -186,7 +187,9 @@ export default function FilterOptions() {
                   label="DBH"
                   minThumb={dbhMin}
                   maxThumb={dbhMax}
-                  unit="m"
+                  unit="cm"
+                  step={0.1}
+                  formatValue={formatDBH}
                   updateMinThumb={updateDBHMin}
                   updateMaxThumb={updateDBHMax}
                   values={iforester.map(({ dbh }) => dbh)}
