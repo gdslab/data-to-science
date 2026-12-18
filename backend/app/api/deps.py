@@ -3,6 +3,7 @@ from collections.abc import Generator
 from typing import Any, Optional, Union
 from uuid import UUID
 
+import jwt
 from fastapi import BackgroundTasks, Depends, HTTPException, Request, Security, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.security import APIKeyHeader, SecurityScopes
@@ -42,8 +43,7 @@ def get_db() -> Generator:
         yield db
     except Exception as exception:
         db.rollback()
-        exception_name = exception.__class__.__name__
-        if exception_name == "JWTError" or exception_name == "JWSSignatureError":
+        if isinstance(exception, jwt.InvalidTokenError):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Must sign in to access",

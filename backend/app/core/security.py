@@ -10,12 +10,12 @@ from typing import Any, Dict, Literal, Optional, Tuple, cast
 from uuid import UUID
 
 import httpx
+import jwt
 from fastapi import HTTPException, Request, Response, status
 from fastapi.openapi.models import OAuthFlows as OAuthFlowsModel
 from fastapi.security import OAuth2
 from fastapi.security.utils import get_authorization_scheme_param
-from jose import jwt
-from jose.exceptions import ExpiredSignatureError
+from jwt import ExpiredSignatureError
 from passlib.context import CryptContext
 from passlib.hash import sha256_crypt
 from sqlalchemy.orm import Session
