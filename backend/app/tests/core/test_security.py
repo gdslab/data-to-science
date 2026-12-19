@@ -140,3 +140,20 @@ def test_decode_token_without_expiry_check_still_verifies_signature() -> None:
     assert decode_token(expired, verify_exp=False)["sub"] == str(user_id)
     with pytest.raises(jwt.InvalidSignatureError):
         decode_token(_forged_access_token("wrong_key"), verify_exp=False)
+
+
+def test_refresh_token_issued_ahead_of_server_clock_is_accepted() -> None:
+    """A refresh token whose iat is ahead of this clock still decodes and validates."""
+    now = datetime.now(timezone.utc)
+    claims = {
+        "sub": str(uuid4()),
+        "jti": str(uuid4()),
+        "type": "refresh",
+        "iat": now + timedelta(minutes=1),
+        "exp": now + timedelta(days=1),
+    }
+    token = jwt.encode(claims, settings.SECRET_KEY, algorithm=ALGORITHM)
+
+    assert decode_token(token)["jti"] == claims["jti"]
+    assert decode_token(token, verify_exp=False)["jti"] == claims["jti"]
+    assert validate_token_and_get_payload(token, "refresh")["jti"] == claims["jti"]
