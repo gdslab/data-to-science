@@ -6,9 +6,9 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
+import jwt
 from fastapi import Response, status
 from fastapi.testclient import TestClient
-from jose import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -543,6 +543,44 @@ def test_logout_revokes_expired_refresh_token(client: TestClient, db: Session) -
     )
 
     with refresh_token_cookie(client, f"Bearer {expired_jwt}"):
+        response = client.post(f"{settings.API_V1_STR}/auth/remove-access-token")
+    assert response.status_code == 200
+
+    db_token = crud.refresh_token.get_by_jti(db, jti=token_jti)
+    assert db_token is not None
+    assert db_token.revoked is True
+
+
+def test_logout_revokes_refresh_token_issued_ahead_of_server_clock(
+    client: TestClient, db: Session
+) -> None:
+    """Logout revokes a refresh token whose iat is ahead of the server's clock."""
+    user = create_user(db)
+    token_jti = uuid4()
+    issued_at = datetime.now(timezone.utc) + timedelta(minutes=1)
+    crud.refresh_token.create(
+        db,
+        obj_in=RefreshTokenCreate(
+            jti=token_jti,
+            user_id=user.id,
+            issued_at=issued_at,
+            expires_at=issued_at + timedelta(days=30),
+        ),
+    )
+    # As if the server's clock had stepped back after it issued this token
+    ahead_jwt = jwt.encode(
+        {
+            "sub": str(user.id),
+            "jti": str(token_jti),
+            "type": "refresh",
+            "exp": issued_at + timedelta(days=30),
+            "iat": issued_at,
+        },
+        settings.SECRET_KEY,
+        algorithm=security.ALGORITHM,
+    )
+
+    with refresh_token_cookie(client, f"Bearer {ahead_jwt}"):
         response = client.post(f"{settings.API_V1_STR}/auth/remove-access-token")
     assert response.status_code == 200
 

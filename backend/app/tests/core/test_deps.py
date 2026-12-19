@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+import jwt
+import pytest
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -91,3 +93,15 @@ def test_can_read_indoor_project_not_found(db: Session) -> None:
     except HTTPException as e:
         assert e.status_code == 404
         assert "indoor project not found" in e.detail.lower()
+
+
+def test_get_db_turns_jwt_errors_into_401() -> None:
+    """A JWT error raised while a request holds a session becomes a 401."""
+    sessions = deps.get_db()
+    next(sessions)
+
+    with pytest.raises(HTTPException) as exc_info:
+        sessions.throw(jwt.InvalidSignatureError("Signature verification failed"))
+
+    assert exc_info.value.status_code == 401
+    assert exc_info.value.detail == "Must sign in to access"

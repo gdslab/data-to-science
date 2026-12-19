@@ -10,12 +10,12 @@ from typing import Any, Dict, Literal, Optional, Tuple, cast
 from uuid import UUID
 
 import httpx
+import jwt
 from fastapi import HTTPException, Request, Response, status
 from fastapi.openapi.models import OAuthFlows as OAuthFlowsModel
 from fastapi.security import OAuth2
 from fastapi.security.utils import get_authorization_scheme_param
-from jose import jwt
-from jose.exceptions import ExpiredSignatureError
+from jwt import ExpiredSignatureError
 from passlib.context import CryptContext
 from passlib.hash import sha256_crypt
 from sqlalchemy.orm import Session
@@ -98,12 +98,18 @@ def decode_token(token: str, verify_exp: bool = True) -> dict[str, Any]:
     The signature is always verified. ``verify_exp=False`` skips only the
     expiration check, which logout uses so an expired refresh token's ``jti`` can
     still be extracted and revoked in the database.
+
+    ``iat`` is not checked. PyJWT rejects an ``iat`` later than this server's
+    clock, which a clock stepping back after a refresh token was issued would
+    trigger: logout would then skip revoking the token and refresh would answer
+    401. The application never reads ``iat``, and the signature already proves
+    D2S issued it.
     """
     return jwt.decode(
         token,
         settings.SECRET_KEY,
         algorithms=[ALGORITHM],
-        options={"verify_exp": verify_exp},
+        options={"verify_exp": verify_exp, "verify_iat": False},
     )
 
 

@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
-from jose import jwt
 from sqlalchemy.orm import Session
 
 from app import crud
