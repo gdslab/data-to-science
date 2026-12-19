@@ -16,7 +16,7 @@ build-constraints = [{ name = "numpy", specifier = "==2.5.1" }]
 
 [[manifest.dependency-metadata]]
 name = "gdal"
-version = "3.12.3"
+version = "3.13.4"
 
 [[manifest.dependency-metadata]]
 name = "pdal"
@@ -531,7 +531,7 @@ requires-dist = [
     { name = "fastapi-mail", specifier = "~=1.6.4" },
     { name = "fiona", specifier = "==1.10.1" },
     { name = "flower", specifier = "~=2.0.1" },
-    { name = "gdal", specifier = "==3.12.3" },
+    { name = "gdal", specifier = "==3.13.4" },
     { name = "geoalchemy2", specifier = "~=0.20.0" },
     { name = "geojson-pydantic", specifier = "~=2.1.1" },
     { name = "geopandas", specifier = "==1.1.4" },
@@ -741,9 +741,9 @@ wheels = [
 
 [[package]]
 name = "gdal"
-version = "3.12.3"
+version = "3.13.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/65/cb/64ab7a1dd03e53870fd4c993d72baf6881a663953d2d2e8dd92098c12e94/gdal-3.12.3.tar.gz", hash = "sha256:a5aebb8f50b8f4d5b0c238cc9a6c988be3041bc276535daeddc399fa6ec13972", size = 899374, upload-time = "2026-03-20T13:48:41.273Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/69/7df9f58028131bd43608fa0748bf9a55911fba7746f92c933c96a31b3ecb/gdal-3.13.4.tar.gz", hash = "sha256:8c83bc875ce086223748c30eb89b575742566551f474abde36eacf1b748355f4", size = 963636, upload-time = "2026-12-11T14:51:57.444Z" }
 
 [[package]]
 name = "geoalchemy2"
