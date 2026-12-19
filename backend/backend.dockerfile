@@ -86,8 +86,17 @@ ARG INSTALL_DEV=false
 # still describes pyproject.toml, so adding a dependency and forgetting `uv lock` would
 # produce an image quietly missing it. --locked fails the build instead, and is the
 # check the geospatial pins above cannot make on their own.
-RUN --mount=type=cache,target=/root/.cache/uv \
-    if [ "$INSTALL_DEV" = "true" ]; then \
+#
+# The packages that link /opt/geo are dropped from the uv cache first. uv caches a
+# wheel built from an sdist by the sdist alone, not by the libraries it linked, so
+# on a new geo-base it would reuse wheels linked against the old one: the build
+# passes and the backend fails to import them. Keying them on the GDAL version with
+# extra-build-variables is not enough: rasterio rebuilt that way still had an
+# extension linked against the old libgdal. sharing=locked keeps a concurrent build
+# on another geo-base from writing to the cache between the clean and the sync.
+RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
+    uv cache clean gdal pdal rasterio fiona pyogrio shapely pyproj \
+    && if [ "$INSTALL_DEV" = "true" ]; then \
         uv sync --locked --no-install-project; \
     else \
         uv sync --locked --no-install-project --no-dev; \
