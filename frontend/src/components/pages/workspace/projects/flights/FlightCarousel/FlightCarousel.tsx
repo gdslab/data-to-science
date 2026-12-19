@@ -38,7 +38,9 @@ export default function FlightCarousel({ flights }: { flights: Flight[] }) {
       slidesPerView={getSlidesPerView(width)}
       initialSlide={flights.length - 1}
       spaceBetween={30}
-      navigation={true}
+      // FlightCarousel.css draws the arrows; without addIcons: false, Swiper
+      // would put its own arrow in each button as well
+      navigation={{ addIcons: false }}
       pagination={{ clickable: true }}
       modules={[Pagination, Navigation]}
     >

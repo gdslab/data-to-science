@@ -64,10 +64,10 @@
     "react-router": "^7.10.0",
     "react-select": "^5.8.0",
     "seedrandom": "^3.0.5",
-    "swiper": "10.3.1",
+    "swiper": "14.5.0",
     "terra-draw": "^1.20.0",
     "three": "^0.182.0",
-    "uuid": "^9.0.1",
+    "uuid": "^14.0.3",
     "yup": "^1.2.0",
     "yup-password": "^0.2.2"
   },
