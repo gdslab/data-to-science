@@ -96,7 +96,7 @@ If you can successfully run `git --version`, `python3 --version`, `docker --vers
 Clone the latest release:
 
 ```
-git clone --branch v2.1.0 https://github.com/gdslab/data-to-science
+git clone --branch v2.1.1 https://github.com/gdslab/data-to-science
 cd data-to-science
 ```
 

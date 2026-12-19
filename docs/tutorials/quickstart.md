@@ -27,7 +27,7 @@ docker compose --version
 Clone the latest release:
 
 ```bash
-git clone --branch v2.1.0 https://github.com/gdslab/data-to-science
+git clone --branch v2.1.1 https://github.com/gdslab/data-to-science
 cd data-to-science
 ```
 
