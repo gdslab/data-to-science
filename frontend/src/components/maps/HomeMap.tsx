@@ -266,7 +266,6 @@ export default function HomeMap({ layers }: { layers: MapLayerProps[] }) {
         height: '100%',
         opacity: isMapReady ? 1 : 0,
       }}
-      mapboxAccessToken={mapboxAccessToken || undefined}
       mapStyle={mapStyle}
       maxZoom={25}
       onClick={handleMapClick}

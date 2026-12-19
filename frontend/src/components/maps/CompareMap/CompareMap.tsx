@@ -273,7 +273,6 @@ export default function CompareMap() {
         onClick={onLeftClick}
         cursor={pointSyncActive ? 'crosshair' : undefined}
         style={leftMapStyle}
-        mapboxAccessToken={mapboxAccessToken || undefined}
         mapStyle={mapStyle}
         maxZoom={25}
         reuseMaps={true}
@@ -327,7 +326,6 @@ export default function CompareMap() {
         onClick={onRightClick}
         cursor={pointSyncActive ? 'crosshair' : undefined}
         style={rightMapStyle}
-        mapboxAccessToken={mapboxAccessToken}
         mapStyle={mapStyle}
         maxZoom={25}
         reuseMaps={true}

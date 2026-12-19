@@ -1,7 +1,8 @@
 import { AxiosResponse, isAxiosError } from 'axios';
 import { Point } from 'geojson';
+import type { GeoJSONSource } from 'maplibre-gl';
 import { useEffect, useMemo, useState } from 'react';
-import { GeoJSONSource, Layer, Source, useMap } from 'react-map-gl/maplibre';
+import { Layer, Source, useMap } from 'react-map-gl/maplibre';
 
 import {
   ProjectFeatureCollection,

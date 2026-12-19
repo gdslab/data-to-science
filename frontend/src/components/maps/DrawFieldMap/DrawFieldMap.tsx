@@ -12,7 +12,7 @@ import Map, {
   MapRef,
   MapLayerMouseEvent,
 } from 'react-map-gl/maplibre';
-import { MapGeoJSONFeature } from 'react-map-gl/dist/esm/types';
+import type { MapGeoJSONFeature } from 'maplibre-gl';
 import { GeoJsonShapeFeature } from '@geoman-io/maplibre-geoman-free';
 
 import GeomanControl from '../GeomanControl';
@@ -254,7 +254,6 @@ export default function DrawFieldMap({
         latitude: 40.428655143949925,
       }}
       style={{ width: '100%', height: '100%' }}
-      mapboxAccessToken={mapboxAccessToken || undefined}
       mapStyle={mapStyle}
       maxZoom={25}
     >

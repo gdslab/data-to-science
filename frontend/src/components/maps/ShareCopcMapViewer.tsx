@@ -115,7 +115,6 @@ export default function ShareCopcMapViewer() {
         zoom: 8,
       }}
       style={{ width: '100%', height: '100%' }}
-      mapboxAccessToken={mapboxAccessToken || undefined}
       mapStyle={mapStyle}
       maxZoom={25}
       reuseMaps={true}
